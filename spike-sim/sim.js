@@ -128,7 +128,7 @@
       this.led = new Array(25).fill(0); this.displayText = '';
       this.hand = { color: null, dist: null, force: null, pitch: 0, roll: 0, gesture: null, gestureUntil: 0, taps: 0 };   // 手動介入各個機構
       this.lifted = false; this.distLights = [0, 0, 0, 0];
-      this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false;
+      this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false; this.ruler = null;
       this.loadScene('blank');
       this._last = performance.now();
       const loop = (t) => { const dt = Math.min((t - this._last) / 1000, 0.05); this._last = t;
@@ -399,6 +399,23 @@
     }
 
     /* --- 繪圖 --- */
+    // 尺：兩點之間的虛線＋兩端短線＋「幾公分」標籤（字大小換算成螢幕上約 13px，場地再小也看得清楚）
+    drawRuler(g, r) {
+      const len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), cssW = this.canvas.getBoundingClientRect().width || W * PX, k = W / cssW;
+      const a = Math.atan2(r.y2 - r.y1, r.x2 - r.x1), nx = -Math.sin(a), ny = Math.cos(a), t = 6 * k;
+      g.save(); g.strokeStyle = '#e8590c'; g.lineWidth = 2 * k; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(r.x1, r.y1); g.lineTo(r.x2, r.y2); g.stroke();
+      g.beginPath(); for (const [x, y] of [[r.x1, r.y1], [r.x2, r.y2]]) { g.moveTo(x - nx * t, y - ny * t); g.lineTo(x + nx * t, y + ny * t); } g.stroke();
+      if (len >= 0.5) {
+        const label = (Math.round(len * 10) / 10) + ' 公分', fs = 14 * k;
+        g.font = `bold ${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`;
+        const tw = g.measureText(label).width, mx = (r.x1 + r.x2) / 2, my = (r.y1 + r.y2) / 2 - 12 * k;
+        const lx = Math.max(tw / 2 + 2 * k, Math.min(W - tw / 2 - 2 * k, mx)), ly = Math.max(fs, Math.min(H - 4 * k, my));
+        g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(lx - tw / 2 - 4 * k, ly - fs * 0.85, tw + 8 * k, fs * 1.25);
+        g.fillStyle = '#c2410c'; g.textAlign = 'center'; g.fillText(label, lx, ly + fs * 0.2);
+      }
+      g.restore();
+    }
     drawItem(g, it, alpha) {
       g.save(); g.globalAlpha = alpha;
       if (it.k === 'line') { g.strokeStyle = FLOOR_COLOR[it.color]; g.lineWidth = it.w; g.lineCap = 'butt'; g.beginPath(); g.moveTo(it.x1, it.y1); g.lineTo(it.x2, it.y2); g.stroke(); }
@@ -445,6 +462,7 @@
       g.beginPath(); g.arc(0, -6.5, 1.1, 0, 7); g.fill(); g.stroke();
       g.fillStyle = '#d93025'; g.beginPath(); g.moveTo(0, -5.6); g.lineTo(-1.4, -3.8); g.lineTo(1.4, -3.8); g.fill();
       g.restore();
+      if (this.ruler) this.drawRuler(g, this.ruler);
     }
   }
   SP.Sim = Sim;

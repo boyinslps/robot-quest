@@ -330,16 +330,19 @@
   let view = 'field', raf = 0;
   /* ---------- 右側欄寬度：分隔線拖曳、每個分頁各記一個寬度、「放大」切換 ---------- */
   const sideEl = document.querySelector('.side'), splitter = $('splitter'), widenBtn = $('btn-widen');
-  const SIDE_MIN = 420, LEFT_MIN = 520;
+  const SIDE_MIN = 420, SIDE_ABS_MIN = 360;
+  // 左邊要留：類別列＋積木抽屜（常駐，約 530px）＋至少一塊「放積木的空白區」；放大時留少一點，但不會變 0
+  const drawerW = () => { try { const tb = Blockly.getMainWorkspace().getToolbox(), fl = tb && tb.getFlyout(); return (tb ? tb.getWidth() : 76) + (fl && fl.isVisible() ? fl.getWidth() : 0); } catch (x) { return 530; } };
+  const leftMin = (wide) => drawerW() + (wide ? 240 : 320);
   let widen = false;
-  const sideMax = () => Math.max(SIDE_MIN, window.innerWidth - LEFT_MIN);
+  const sideMax = (wide) => Math.max(SIDE_ABS_MIN, window.innerWidth - leftMin(wide));
   const sideDef = (v) => (v === 'field' ? 500 : Math.max(560, window.innerWidth * 0.5));
-  function sideGet(v) { let w = NaN; try { w = parseFloat(localStorage.getItem('spikesim.sideW.' + v)); } catch (x) { /* 略 */ } if (!(w > 0)) w = sideDef(v); return clamp(w, SIDE_MIN, sideMax()); }
+  function sideGet(v) { let w = NaN; try { w = parseFloat(localStorage.getItem('spikesim.sideW.' + v)); } catch (x) { /* 略 */ } if (!(w > 0)) w = sideDef(v); const mx = sideMax(false); return clamp(w, Math.min(SIDE_MIN, mx), mx); }
   function sideSet(v, w) { try { localStorage.setItem('spikesim.sideW.' + v, String(Math.round(w))); } catch (x) { /* 略 */ } }
   let sideTimer = 0;
   function sideApply() {
-    if (window.innerWidth < 1100) { sideEl.style.width = ''; return; }
-    sideEl.style.width = Math.round(widen ? sideMax() : sideGet(view)) + 'px';
+    if (window.innerWidth <= 1000) { sideEl.style.width = ''; return; }
+    sideEl.style.width = Math.round(widen ? sideMax(true) : sideGet(view)) + 'px';
     clearTimeout(sideTimer); sideTimer = setTimeout(() => window.dispatchEvent(new Event('resize')), 220);   // 動畫結束後讓 3D 與場地畫布重算
     window.dispatchEvent(new Event('resize'));
   }
@@ -352,7 +355,7 @@
     });
     splitter.addEventListener('pointermove', (e) => {
       if (!sdrag) return;
-      const w = clamp(window.innerWidth - e.clientX, SIDE_MIN, sideMax()); sideEl.style.width = Math.round(w) + 'px'; window.dispatchEvent(new Event('resize'));
+      const w = clamp(window.innerWidth - e.clientX, SIDE_ABS_MIN, sideMax(true)); sideEl.style.width = Math.round(w) + 'px'; window.dispatchEvent(new Event('resize'));
     });
     const end = (e) => {
       if (!sdrag) return; sdrag = false; try { splitter.releasePointerCapture(e.pointerId); } catch (x) { /* 略 */ }
@@ -360,7 +363,8 @@
     };
     splitter.addEventListener('pointerup', end); splitter.addEventListener('pointercancel', end);
   }
-  window.addEventListener('resize', () => { if (window.innerWidth >= 1100 && !sideEl.classList.contains('dragging')) { const t = sideEl.style.transition; sideEl.style.transition = 'none'; const w = Math.round(widen ? sideMax() : sideGet(view)); if (sideEl.style.width !== w + 'px') sideEl.style.width = w + 'px'; sideEl.style.transition = t; } else if (window.innerWidth < 1100) sideEl.style.width = ''; });
+  window.addEventListener('resize', () => { if (window.innerWidth > 1000 && !sideEl.classList.contains('dragging')) { const t = sideEl.style.transition; sideEl.style.transition = 'none'; const w = Math.round(widen ? sideMax(true) : sideGet(view)); if (sideEl.style.width !== w + 'px') sideEl.style.width = w + 'px'; sideEl.style.transition = t; } else if (window.innerWidth <= 1000) sideEl.style.width = ''; });
+  sideEl.addEventListener('transitionend', (e) => { if (e.target === sideEl && e.propertyName === 'width') window.dispatchEvent(new Event('resize')); });
 
 
   function applyHand() {

@@ -6,6 +6,8 @@
 
   const css = document.createElement('style'); css.textContent = SP.iconCss(); document.head.appendChild(css);
 
+  // 吸附距離加大（預設 28px 對 Zelos 的大積木太小：看起來接上了其實沒接）
+  Blockly.config.snapRadius = 56; Blockly.config.connectingSnapRadius = 72;
   const ws = Blockly.inject('blockly', {
     toolbox: SP.toolbox, theme: SP.theme, renderer: 'zelos',
     media: 'vendor/blockly/media/',
@@ -81,8 +83,18 @@
     tape: '拖曳貼出一條膠帶線（寬 1.9 公分）',
     erase: '點一下要刪除的物件',
   };
+  /* ---------- 尺：在場地上拖曳量距離 ---------- */
+  let rulerOn = false;
+  function setRuler(on) {
+    rulerOn = on; sim.ruler = null; sim.showGrid = editing || on;
+    $('btn-ruler').setAttribute('aria-pressed', on ? 'true' : 'false'); stage.classList.toggle('editing', on || (editing && tool !== 'select'));
+    if (on && editing) setEditing(false);
+    $('hintline').textContent = on ? '尺：按住拖曳量距離（每格 10 公分）' : editing ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
+  }
+  $('btn-ruler').onclick = () => setRuler(!rulerOn);
   function setEditing(on) {
-    editing = on; sim.editing = on; sim.showGrid = on;
+    if (on && rulerOn) setRuler(false);
+    editing = on; sim.editing = on; sim.showGrid = on || rulerOn;
     $('editbar').hidden = !on; $('btn-edit').setAttribute('aria-pressed', on ? 'true' : 'false');
     stage.classList.toggle('editing', on && tool !== 'select');
     if (!on) { sim.selected = null; sim.preview = null; }
@@ -106,8 +118,9 @@
     $('props').hidden = !editing || !it;
     if (!editing || !it) return;
     $('props-title').textContent = kind === 'line' ? '膠帶線' : kind === 'patch' ? '色紙' : (it.user && it.kind === 'wall') || (!it.push && !it.user) ? '牆／固定物件' : '方塊';
-    $('prop-w').parentElement.hidden = kind === 'line'; $('prop-h').parentElement.hidden = kind === 'line';
-    $('prop-push-wrap').hidden = kind !== 'rect';
+    // 用 visibility 藏：不同物件的屬性列高度一樣，場地不會跳動
+    $('prop-w').parentElement.style.visibility = $('prop-h').parentElement.style.visibility = kind === 'line' ? 'hidden' : '';
+    $('prop-push-wrap').style.visibility = kind !== 'rect' ? 'hidden' : '';
     if (kind !== 'line') { $('prop-w').value = Math.round(it.w); $('prop-h').value = Math.round(it.h); }
     if (kind === 'rect') $('prop-push').checked = !!it.push;
     $('prop-del').disabled = kind === 'rect' && !it.user;
@@ -132,6 +145,7 @@
 
   stage.addEventListener('pointerdown', (ev) => {
     const [cx, cy] = sim.toCm(ev);
+    if (rulerOn) { const x = clampX(cx), y = clampY(cy); sim.ruler = { x1: x, y1: y, x2: x, y2: y }; drag = { mode: 'ruler' }; stage.setPointerCapture(ev.pointerId); return; }
     if (editing && ['box', 'wall', 'patch', 'tape'].includes(tool)) {
       drag = { mode: 'draw', x0: snap(clampX(cx)), y0: snap(clampY(cy)), x1: cx, y1: cy };
       stage.setPointerCapture(ev.pointerId); updatePreview(cx, cy); return;
@@ -161,6 +175,7 @@
     if (!drag) return;
     const [cx, cy] = sim.toCm(ev);
     if (drag.mode === 'draw') { updatePreview(cx, cy); return; }
+    if (drag.mode === 'ruler') { if (sim.ruler) { sim.ruler.x2 = clampX(cx); sim.ruler.y2 = clampY(cy); } return; }
     const h = drag.hit;
     if (h.type === 'robot') sim.dragRobotTo(cx, cy);
     else if (h.type === 'rect') {
@@ -191,7 +206,8 @@
     view = v;
     $('vt-2d').classList.toggle('on', v === '2d'); $('vt-3d').classList.toggle('on', v === '3d');
     $('wrap2d').hidden = v !== '2d'; $('wrap3d').hidden = v !== '3d'; $('stagebar2d').hidden = v !== '2d';
-    $('btn-edit').hidden = v !== '2d'; if (v !== '2d') { $('editbar').hidden = true; } else $('editbar').hidden = !editing;
+    $('btn-edit').hidden = $('btn-ruler').hidden = v !== '2d'; if (v !== '2d' && rulerOn) setRuler(false);
+    if (v !== '2d') { $('editbar').hidden = true; } else $('editbar').hidden = !editing;
     if (v === '3d') start3d(); else if (SP.car3d) SP.car3d.stop();
   }
   function start3d() {
@@ -461,6 +477,14 @@
   let saveT = 0;
   function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch (e) { /* 無痕模式等 */ } }, 400); }
   ws.addChangeListener((e) => { if (!e.isUiEvent) autosave(); });
+  // 沒接在事件積木下面的積木變半透明：一眼看得出「沒接上」，不用等按執行才在報錯台看到
+  let looseT = 0;
+  function markLoose() {
+    if (ws.isDragging()) { clearTimeout(looseT); looseT = setTimeout(markLoose, 150); return; }
+    document.querySelectorAll('#blockly .sp-loose').forEach((el) => el.classList.remove('sp-loose'));
+    ws.getTopBlocks(false).forEach((b) => { if (!isHat(b) && b.type !== 'procedures_defnoreturn' && !b.isShadow()) { const r = b.getSvgRoot(); if (r) r.classList.add('sp-loose'); } });
+  }
+  ws.addChangeListener((e) => { if (e.type === Blockly.Events.BLOCK_MOVE || e.type === Blockly.Events.BLOCK_CREATE || e.type === Blockly.Events.BLOCK_DELETE || e.type === Blockly.Events.FINISHED_LOADING || e.type === Blockly.Events.BLOCK_DRAG) { clearTimeout(looseT); looseT = setTimeout(markLoose, 30); } });
   $('proj-name').oninput = autosave; $('scene').addEventListener('change', autosave);
 
   $('btn-save').onclick = () => {
@@ -529,6 +553,18 @@
   try { restore(saved && saved.workspace ? saved : { workspace: DEFAULT }); } catch (e) { restore({ workspace: DEFAULT }); }
   buildHome(saved);
   window.addEventListener('resize', () => Blockly.svgResize(ws));
+  // 程式區大小一變（右側放大／還原、拖分隔線、換視窗大小）就重算積木區；不靠 resize 事件的先後順序
+  if (window.ResizeObserver) {
+    let roRaf = 0;
+    new ResizeObserver(() => { cancelAnimationFrame(roRaf); roRaf = requestAnimationFrame(() => { Blockly.svgResize(ws); keepBlocksInView(); }); }).observe(document.querySelector('.coding'));
+  }
+  // 程式區變窄再變寬後，積木可能被捲到抽屜底下：看不到任何一塊積木時，把第一塊捲回可見的地方
+  function keepBlocksInView() {
+    const top = ws.getTopBlocks(true); if (!top.length) return;
+    const m = ws.getMetrics(); if (m.viewWidth < 60) return;
+    const vis = top.some((b) => { const r = b.getBoundingRectangle(); const s = ws.scale; return r.right * s > m.viewLeft && r.left * s < m.viewLeft + m.viewWidth && r.bottom * s > m.viewTop && r.top * s < m.viewTop + m.viewHeight; });
+    if (!vis) { const r = top[0].getBoundingRectangle(), s = ws.scale; ws.scroll(-(r.left * s) + 30, -(r.top * s) + 30); }
+  }
   SP.ws = ws; SP.sim = sim; SP.run = runProgram;
   SP.ui = {      // 給 bench.js（機構單獨測試面板）用
     sim, api, ws, say, setMode, autosave, pySrc, POWER_CSS,

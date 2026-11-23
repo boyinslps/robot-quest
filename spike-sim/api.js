@@ -93,7 +93,7 @@
       return m;
     };
     const need = (p, type) => { if (sim.ports[p] !== type) throw new Error(wrongPort(p, type)); };
-    const needPair = () => { for (const p of [sim.pairL, sim.pairR]) if (sim.ports[p] !== 'motor') throw new Error('移動需要兩顆馬達（目前的移動馬達組是 ' + sim.pairL + ' + ' + sim.pairR + '）：' + wrongPort(p, 'motor')); };
+    const needPair = () => { for (const p of [sim.pairL, sim.pairR]) if (sim.ports[p] !== 'motor') throw new Error('運動積木需要兩顆馬達（「將運轉電機設置為」現在是 ' + sim.pairL + ' + ' + sim.pairR + '）：' + wrongPort(p, 'motor')); };
     const toDeg = (n, unit) => (unit === 'rot' ? n * 360 : unit === 'deg' ? n : unit === 'cm' ? (n / sim.cmPerRot) * 360 : unit === 'in' ? (n * 2.54 / sim.cmPerRot) * 360 : 0);
 
     // 讓兩顆馬達依速度比例轉 deg 度（取轉比較多的那顆當基準）

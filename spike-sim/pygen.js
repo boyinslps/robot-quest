@@ -44,6 +44,7 @@
       : `await motor_pair.move_for_degrees(${PAIR}, ${degExpr(n, u)}, 0, velocity=${d}move_speed)\n`;
   };
   S.sp_start_move = (b) => `motor_pair.move(${PAIR}, 0, velocity=${sgn(f(b, 'DIR'))}move_speed)\n`;
+  S.sp_steer_num = (b) => [String(Number(f(b, 'NUM')) || 0), PO.ATOMIC];
   S.sp_steer_for = (b) => {
     const n = v(b, 'N'), u = f(b, 'UNIT'), st = v(b, 'STEER');
     return u === 'sec' ? `await motor_pair.move_for_time(${PAIR}, round((${n}) * 1000), ${st}, velocity=move_speed)\n`
@@ -195,9 +196,9 @@
       ...imps,
       '',
       `# 輪徑 ${cfg.wheel} 公分、輪距 ${cfg.track} 公分`,
-      'DEG_PER_CM = 360 / 17.5   # 1 圈馬達旋轉 = 17.5 公分（可用「設定 1 圈馬達旋轉 = … 公分」校正）',
+      'DEG_PER_CM = 360 / 17.5   # 1 圈馬達旋轉 = 17.5 公分（可用「將電機旋轉一圈設置為 … 厘米」校正）',
       `TURN = ${cfg.track} / ${cfg.wheel}              # 原地轉 1 度，輪子要轉幾度`,
-      'move_speed = 500   # 度/秒（設定移動速度 50 %，約 10 度/秒 = 1 %）',
+      'move_speed = 500   # 度/秒（將運動速度設置為 50 %，約 10 度/秒 = 1 %）',
       'motor_speed = {port.A: 750, port.B: 750, port.C: 750, port.D: 750, port.E: 750, port.F: 750}   # 馬達預設 75 %',
       'timer_start = 0',
       ...vars.map((x) => `${x} = 0`),

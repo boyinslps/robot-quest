@@ -51,9 +51,9 @@
   const SENSOR_PORTS = PORTS;     // 六個埠都能接感測器
   const COLORS = [['黑色', 'black'], ['白色', 'white'], ['紅色', 'red'], ['黃色', 'yellow'], ['綠色', 'green'], ['藍色', 'blue'], ['沒有顏色', 'none']];
   const POWER_COLORS = [['黑色（關）', '0'], ['洋紅', '1'], ['紫色', '2'], ['藍色', '3'], ['淺藍', '4'], ['青綠', '5'], ['綠色', '6'], ['黃色', '7'], ['橘色', '8'], ['紅色', '9'], ['白色', '10']];
-  const DIR_FWD = [['前進 ↑', '1'], ['後退 ↓', '-1']];
+  const DIR_FWD = [['↑', '1'], ['↓', '-1']];
   const DIR_CW = [['順時針 ↻', '1'], ['逆時針 ↺', '-1']];
-  const UNIT_MOVE = [['公分', 'cm'], ['圈', 'rot'], ['度', 'deg'], ['英寸', 'in'], ['秒', 'sec']];
+  const UNIT_MOVE = [['厘米', 'cm'], ['圈', 'rot'], ['度', 'deg'], ['英寸', 'in'], ['秒', 'sec']];
   const UNIT_MOTOR = [['圈', 'rot'], ['度', 'deg'], ['秒', 'sec']];
   const SIDE = [['左', 'left'], ['右', 'right']];
   const TILTS = [['向前', 'forward'], ['向後', 'backward'], ['向左', 'left'], ['向右', 'right'], ['任一方向', 'any'], ['平放', 'flat']];
@@ -89,15 +89,15 @@
     { type: 'sp_motor_setrel', message0: '將 %1 相對位置設為 %2', args0: [dd('PORT', PORTS('A')), num('N')], ...stmt, style: 'motor_blocks' },
 
     /* 移動 */
-    { type: 'sp_move', message0: '移動 %1 %2 %3', args0: [dd('DIR', DIR_FWD), num('N'), dd('UNIT', UNIT_MOVE)], ...stmt, style: 'move_blocks' },
+    { type: 'sp_move', message0: '%1 移動 %2 %3', args0: [dd('DIR', DIR_FWD), num('N'), dd('UNIT', UNIT_MOVE)], ...stmt, style: 'move_blocks' },
     { type: 'sp_start_move', message0: '開始 %1 移動', args0: [dd('DIR', DIR_FWD)], ...stmt, style: 'move_blocks' },
-    { type: 'sp_steer_for', message0: '以轉向 %1 移動 %2 %3', args0: [num('STEER'), num('N'), dd('UNIT', UNIT_MOVE)], ...stmt, style: 'move_blocks' },
-    { type: 'sp_steer', message0: '以轉向 %1 開始移動', args0: [num('STEER')], ...stmt, style: 'move_blocks' },
+    { type: 'sp_steer_for', message0: '向 %1 移動 %2 %3', args0: [num('STEER'), num('N'), dd('UNIT', UNIT_MOVE)], ...stmt, style: 'move_blocks' },
+    { type: 'sp_steer', message0: '向 %1 開始移動', args0: [num('STEER')], ...stmt, style: 'move_blocks' },
     { type: 'sp_tank', message0: '開始以左輪 %1 右輪 %2 的速度移動', args0: [num('L'), num('R')], ...stmt, style: 'move_blocks' },
-    { type: 'sp_stop', message0: '停止移動', ...stmt, style: 'move_blocks' },
-    { type: 'sp_set_speed', message0: '設定移動速度為 %1 %%', args0: [num('P')], ...stmt, style: 'move_blocks' },
-    { type: 'sp_set_pair', message0: '設定移動馬達為 %1', args0: [dd('PAIR', [['A + B', 'A+B'], ['B + A', 'B+A'], ['C + D', 'C+D'], ['E + F', 'E+F']])], ...stmt, style: 'move_blocks' },
-    { type: 'sp_set_distance', message0: '設定 1 圈馬達旋轉 = %1 公分', args0: [num('CM')], ...stmt, style: 'move_blocks' },
+    { type: 'sp_stop', message0: '停止運動', ...stmt, style: 'move_blocks' },
+    { type: 'sp_set_speed', message0: '將運動速度設置為 %1 %%', args0: [num('P')], ...stmt, style: 'move_blocks' },
+    { type: 'sp_set_pair', message0: '將運轉電機設置為 %1', args0: [dd('PAIR', [['C + D', 'C+D'], ['A + B', 'A+B'], ['B + A', 'B+A'], ['E + F', 'E+F']])], ...stmt, style: 'move_blocks' },
+    { type: 'sp_set_distance', message0: '將電機旋轉一圈設置為 %1 厘米', args0: [num('CM')], ...stmt, style: 'move_blocks' },
     { type: 'sp_turn', message0: '向 %1 轉 %2 度（陀螺儀）', args0: [dd('DIR', [['右', '1'], ['左', '-1']]), num('DEG')], ...stmt, style: 'move_blocks' },
 
     /* 燈光 */
@@ -159,6 +159,15 @@
   ];
   Blockly.defineBlocksWithJsonArray(DEFS);
 
+  /* 轉向值：官方顯示成「右:100」「左:-100」（-100～100，正數往右） */
+  class FieldSteer extends Blockly.FieldNumber {
+    constructor(v) { super(v, -100, 100, 1); }
+    getText_() { const n = Number(this.getValue()) || 0; return n > 0 ? '右:' + n : n < 0 ? '左:' + n : '直:0'; }
+    static fromJson(o) { return new FieldSteer(o.value); }
+  }
+  Blockly.fieldRegistry.register('field_steer', FieldSteer);
+  Blockly.defineBlocksWithJsonArray([{ type: 'sp_steer_num', message0: '%1', args0: [{ type: 'field_steer', name: 'NUM', value: 0 }], output: 'Number', style: 'move_blocks' }]);
+
   /* 積木左邊的白色圓形圖示（官方風格：馬達＝轉輪、移動＝雙輪、燈光＝燈陣、聲音＝喇叭、事件、感測＝眼睛） */
   const icon = (c, inner) => 'data:image/svg+xml,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12.5" fill="#fff"/><g fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`);
@@ -214,6 +223,7 @@
   // 移動
   S.sp_move = (b) => `await api.move(${f(b, 'DIR')}, ${v(b, 'N')}, ${q(f(b, 'UNIT'))});\n`;
   S.sp_start_move = (b) => `api.startMove(${f(b, 'DIR')}, 0);\n`;
+  S.sp_steer_num = (b) => [String(Number(f(b, 'NUM')) || 0), O.ATOMIC];
   S.sp_steer_for = (b) => `await api.steerFor(${v(b, 'STEER')}, ${v(b, 'N')}, ${q(f(b, 'UNIT'))}, 1);\n`;
   S.sp_steer = (b) => `api.startMove(1, ${v(b, 'STEER')});\n`;
   S.sp_tank = (b) => `api.tank(${v(b, 'L')}, ${v(b, 'R')});\n`;
@@ -320,6 +330,7 @@
 
   /* ---------- 工具箱 ---------- */
   const n = (x) => ({ shadow: { type: 'math_number', fields: { NUM: x } } });
+  const steer = (x) => ({ shadow: { type: 'sp_steer_num', fields: { NUM: x } } });
   const txt = (x) => ({ shadow: { type: 'text', fields: { TEXT: x } } });
   const blk = (type, inputs, fields) => ({ kind: 'block', type, ...(inputs ? { inputs } : {}), ...(fields ? { fields } : {}) });
   const cat = (name, cls, style, contents) => ({ kind: 'category', name, categorystyle: style, cssConfig: { container: 'tc-' + cls, icon: 'cat-icon cat-' + cls }, contents });
@@ -331,9 +342,9 @@
         blk('sp_motor_speed_set', { P: n(75) }), blk('sp_motor_pos'), blk('sp_motor_speed'),
         blk('sp_motor_relpos'), blk('sp_motor_setrel', { N: n(0) }),
       ]),
-      cat('移動', 'move', 'move_category', [
-        blk('sp_move', { N: n(10) }, { DIR: '1', UNIT: 'cm' }), blk('sp_start_move'), blk('sp_steer_for', { STEER: n(30), N: n(10) }),
-        blk('sp_steer', { STEER: n(30) }), blk('sp_stop'), blk('sp_set_speed', { P: n(50) }), blk('sp_set_pair'),
+      cat('運動', 'move', 'move_category', [
+        blk('sp_move', { N: n(10) }, { DIR: '1', UNIT: 'cm' }), blk('sp_start_move'), blk('sp_steer_for', { STEER: steer(30), N: n(10) }),
+        blk('sp_steer', { STEER: steer(30) }), blk('sp_stop'), blk('sp_set_speed', { P: n(50) }), blk('sp_set_pair'),
         blk('sp_set_distance', { CM: n(17.5) }), blk('sp_tank', { L: n(50), R: n(50) }), blk('sp_turn', { DEG: n(90) }),
       ]),
       cat('燈光', 'light', 'light_category', [

@@ -22,6 +22,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .body { flex: 1; display: flex; min-height: 0; }
 .coding { position: relative; flex: 1; min-width: 0; }
 #blockly { position: absolute; inset: 0; }
+#blockly .sp-loose { opacity: .45; }   /* 沒接上事件積木＝不會執行 */
 .runbar { position: absolute; right: 22px; bottom: 22px; z-index: 120; }
 .round { width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
 .round.run { background: var(--green); }
@@ -166,9 +167,11 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 .tools { display: flex; gap: 4px; flex-wrap: wrap; }
 .tool { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 11px; font: 800 12px var(--font); color: var(--ink); cursor: pointer; }
 .tool.on { background: var(--blue); color: #fff; border-color: var(--blue); }
-.props { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 6px; border-top: 1px dashed #cfe0ff; }
+.props { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 6px; border-top: 1px dashed #cfe0ff; min-height: 36px; box-sizing: border-box; }
+/* 沒選物件時只是看不見、位置照樣保留：不然畫完第一個物件多出這一列，場地會整個往下移，下一個就畫歪 */
+.props[hidden] { display: flex !important; visibility: hidden; }
 .props label { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; color: var(--ink); }
-.props input[type=number] { width: 62px; font: 700 12px var(--font); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
+.props input[type=number] { width: 50px; font: 700 12px var(--font); border: 1px solid var(--line); border-radius: 6px; padding: 3px 5px; }
 
 #stage.editing { cursor: crosshair; }
 .view3d { position: relative; width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #e9edf3; }
