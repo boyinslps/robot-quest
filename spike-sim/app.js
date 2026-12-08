@@ -47,7 +47,6 @@
   };
 
   $('speed').onchange = () => { sim.mul = Number($('speed').value); };
-  $('btn-reset').onclick = () => { stopProgram(); sim.resetPose(); };
   /* 清除數據：把累積的讀值全部歸零（不動車子的位置、不停程式、不動積木）。
      LEGO 沒有「一次清全部」的積木，官方是分開的重設積木；這裡把它們一次做完。 */
   function clearData() {
@@ -60,24 +59,20 @@
     sim.clearTrail();                                                             // 行駛軌跡
     $('console').textContent = ''; clearErrors();                                 // 輸出訊息與報錯
   }
-  $('btn-cleardata').onclick = clearData;
+  /* 重來：車子回起點，並把讀值與軌跡歸零（不動程式、不清布置的物件） */
+  $('btn-reset').onclick = () => { stopProgram(); sim.resetPose(); clearData(); };
   $('btn-rotl').onclick = () => sim.rotateBy(-15);
   $('btn-rotr').onclick = () => sim.rotateBy(15);
   $('chk-trail').onchange = (e) => { sim.penOn = e.target.checked; };
   $('chk-cone').onchange = (e) => { sim.showSensors = e.target.checked; };
-  $('btn-clear').onclick = () => sim.clearTrail();
-  const hand = $('btn-hand');       // 用手按住力感測器
-  hand.addEventListener('pointerdown', (e) => { sim.handPress = true; hand.classList.add('down'); hand.setPointerCapture(e.pointerId); });
-  const handUp = () => { sim.handPress = false; hand.classList.remove('down'); };
-  hand.addEventListener('pointerup', handUp); hand.addEventListener('pointercancel', handUp); hand.addEventListener('lostpointercapture', handUp);
 
   /* ---------- 布置場地 ---------- */
   let editing = false, tool = 'select', drag = null;
   const stage = $('stage');
-  const snap = (v) => ($('chk-snap').checked ? Math.round(v / 5) * 5 : Math.round(v));
+  const snap = (v) => Math.round(v / 5) * 5;      // 一律對齊 5 公分
   const clampX = (v) => Math.max(0, Math.min(300, v)), clampY = (v) => Math.max(0, Math.min(200, v));
   const HINT = {
-    select: '拖曳機器人、方塊或貼紙移動它；點一下可以改大小、刪除',
+    select: '拖曳機器人、方塊或貼紙移動它；點一下可以改大小，按 Delete 刪除',
     box: '在場地上拖曳畫出方塊（機器人推得動）；點一下放一個 10 公分的方塊',
     wall: '在場地上拖曳畫出牆（推不動）',
     patch: '拖曳貼出色紙（顏色感測器看得到）；點一下貼一張 15 公分的色紙',
@@ -86,29 +81,38 @@
   };
   /* ---------- 尺：在場地上拖曳量距離 ---------- */
   let rulerOn = false;
+  /* 「工具」選單：布置場地、尺、軌跡、感測範圍收在這一顆按鈕裡 */
+  const toolMenu = $('toolmenu'), toolBtn = $('btn-tools');
+  const setMenu = (on) => { toolMenu.hidden = !on; toolBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+  const syncToolBtn = () => toolBtn.setAttribute('aria-pressed', editing || rulerOn ? 'true' : 'false');
+  toolBtn.onclick = () => setMenu(toolMenu.hidden);
+  document.addEventListener('pointerdown', (e) => { if (!toolMenu.hidden && !$('toolwrap').contains(e.target)) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !toolMenu.hidden) setMenu(false); });
   function setRuler(on) {
     rulerOn = on; sim.ruler = null; sim.showGrid = editing || on;
     $('btn-ruler').setAttribute('aria-pressed', on ? 'true' : 'false'); stage.classList.toggle('editing', on || (editing && tool !== 'select'));
     if (on && editing) setEditing(false);
-    $('hintline').textContent = on ? '尺：按住拖曳量距離（每格 10 公分）' : editing ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
+    syncToolBtn();
+    $('hintline').textContent = on ? '尺：按住拖曳量距離（每格 10 公分）。再按一次「工具」→「尺」就關掉' : editing ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
   }
-  $('btn-ruler').onclick = () => setRuler(!rulerOn);
+  $('btn-ruler').onclick = () => { setRuler(!rulerOn); setMenu(false); };
   function setEditing(on) {
     if (on && rulerOn) setRuler(false);
     editing = on; sim.editing = on; sim.showGrid = on || rulerOn;
-    $('editbar').hidden = !on; $('btn-edit').setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('editbar').hidden = !on; $('btn-edit').setAttribute('aria-pressed', on ? 'true' : 'false'); syncToolBtn();
     stage.classList.toggle('editing', on && tool !== 'select');
     if (!on) { sim.selected = null; sim.preview = null; }
     $('hintline').textContent = on ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
     refreshProps();
   }
-  $('btn-edit').onclick = () => setEditing(!editing);
+  $('btn-edit').onclick = () => { setEditing(!editing); setMenu(false); };
+  $('btn-editdone').onclick = () => setEditing(false);
   document.querySelectorAll('.tool').forEach((b) => { b.onclick = () => {
     tool = b.dataset.tool; document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
     stage.classList.toggle('editing', editing && tool !== 'select'); $('hintline').textContent = HINT[tool]; sim.preview = null;
   }; });
-  $('btn-setstart').onclick = () => { sim.setStartFromPose(); $('hintline').textContent = '已把機器人現在的位置當成起點（按「重設位置」會回到這裡）'; autosave(); };
-  $('btn-clearcustom').onclick = () => { if (!sim.hasCustom() || confirm('要清掉你放的所有方塊、色紙和膠帶嗎？')) { sim.clearCustom(); refreshProps(); autosave(); } };
+  $('btn-setstart').onclick = () => { sim.setStartFromPose(); $('hintline').textContent = '已把機器人現在的位置當成起點（按「重來」會回到這裡）'; autosave(); };
+  $('btn-clearcustom').onclick = () => { if (!sim.hasCustom() || confirm('要把你放的所有方塊、色紙和膠帶全部清掉嗎？')) { sim.clearCustom(); refreshProps(); autosave(); } };
 
   function selectedKind() {
     const it = sim.selected; if (!it) return null;
@@ -204,25 +208,25 @@
   /* ---------- 場地／3D 分頁、全螢幕 ---------- */
   let view = '2d';
   function showView(v) {
-    view = v;
-    $('vt-2d').classList.toggle('on', v === '2d'); $('vt-3d').classList.toggle('on', v === '3d');
-    $('wrap2d').hidden = v !== '2d'; $('wrap3d').hidden = v !== '3d'; $('stagebar2d').hidden = v !== '2d';
-    $('btn-edit').hidden = $('btn-ruler').hidden = v !== '2d'; if (v !== '2d' && rulerOn) setRuler(false);
-    if (v !== '2d') { $('editbar').hidden = true; } else $('editbar').hidden = !editing;
-    if (v === '3d') start3d(); else if (SP.car3d) SP.car3d.stop();
+    view = v; const is3 = v === '3d';
+    $('vt-3d').setAttribute('aria-pressed', is3 ? 'true' : 'false'); $('vt-3d').textContent = is3 ? '回到場地' : '3D 車子';
+    $('wrap2d').hidden = is3; $('wrap3d').hidden = !is3; $('stagebar2d').hidden = is3;
+    $('toolwrap').hidden = is3; setMenu(false); if (is3 && rulerOn) setRuler(false);
+    $('editbar').hidden = is3 || !editing;
+    if (is3) start3d(); else if (SP.car3d) SP.car3d.stop();
   }
   function start3d() {
     const note = $('v3note');
-    const go = () => { SP.car3d.start($('three-host')); note.textContent = '這是簡化的小車模型（輪子直徑 5.6 公分、兩輪相距 11.2 公分），和真的積木車長得不完全一樣。程式跑起來輪子會跟著轉。'; };
+    const go = () => { SP.car3d.start($('three-host')); $('v3view').value = 'iso'; note.textContent = '這是簡化的小車模型（輪子直徑 5.6 公分、兩輪相距 11.2 公分），和真的積木車長得不完全一樣。程式跑起來輪子會跟著轉。'; };
     if (SP.car3d) { go(); return; }
     note.textContent = '正在載入 3D 模組…';
     const t = setTimeout(() => { if (!SP.car3d) note.textContent = location.protocol === 'file:' ? '3D 預覽需要用網址開啟：瀏覽器不允許「雙擊檔案開啟」載入 3D 模組。請改用線上網址，或雙擊資料夾裡的「啟動模擬器」。' : '3D 模組載入失敗（請確認是用網址開啟，而且旁邊的 vendor 資料夾還在）。'; }, location.protocol === 'file:' ? 1500 : 12000);
     document.addEventListener('car3d-ready', () => { clearTimeout(t); if (view === '3d') go(); }, { once: true });
   }
-  $('vt-2d').onclick = () => showView('2d'); $('vt-3d').onclick = () => showView('3d');
-  document.querySelectorAll('.v3bar [data-view]').forEach((b) => { b.onclick = () => SP.car3d && SP.car3d.setView(b.dataset.view); });
+  $('vt-3d').onclick = () => showView(view === '3d' ? '2d' : '3d');
+  $('v3view').onchange = () => { if (SP.car3d) SP.car3d.setView($('v3view').value); };
   document.querySelectorAll('.v3bar [data-cam]').forEach((b) => { b.onclick = () => {
-    if (!SP.car3d) return; SP.car3d.setMode(b.dataset.cam);
+    if (!SP.car3d) return; SP.car3d.setMode(b.dataset.cam); $('v3view').value = 'iso';
     document.querySelectorAll('.v3bar [data-cam]').forEach((x) => x.classList.toggle('camon', x === b));
   }; });
   $('btn-fs').onclick = async () => {
@@ -233,17 +237,15 @@
   $('fs-run').onclick = () => $('btn-run').click(); $('fs-stop').onclick = () => $('btn-stop').click();
 
   /* ---------- 主機與埠 ---------- */
-  const DEV = [['none', '（未連接）'], ['motor', '馬達'], ['color', '顏色感測器'], ['distance', '距離感測器'], ['force', '力感測器']];
+  const DEVLABEL = { none: '（沒接）', motor: '馬達', color: '顏色感測器', distance: '距離感測器', force: '力感測器' };
   const portEl = {};
   function buildPort(p, side) {
     const row = document.createElement('div'); row.className = 'port';
     const badge = document.createElement('div'); badge.className = 'pbadge'; badge.textContent = p;
     const info = document.createElement('div'); info.className = 'pinfo';
     const val = document.createElement('div'); val.className = 'pval';
-    const sel = document.createElement('select');
-    DEV.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
-    sel.value = sim.ports[p]; sel.onchange = () => { sim.ports[p] = sel.value; autosave(); };
-    portEl[p + 'sel'] = sel; info.append(sel, val);
+    const nm = document.createElement('div'); nm.className = 'pname'; nm.textContent = DEVLABEL[sim.ports[p]];
+    portEl[p + 'name'] = nm; info.append(nm, val);
     portEl[p] = val; row.append(badge, info);
     $(side).appendChild(row);
   }
@@ -257,6 +259,7 @@
     const posTxt = (m) => '位置 ' + (((Math.round(m.deg) % 360) + 360) % 360) + '°（共轉 ' + (m.deg / 360).toFixed(1) + ' 圈）';
     for (const p of 'ABCDEF') {
       const t = sim.ports[p];
+      portEl[p + 'name'].textContent = DEVLABEL[t] || t;
       portEl[p].textContent = t === 'motor' ? posTxt(sim.mot[p]) : t === 'color' ? CN[sim.color()] + '／反射光 ' + sim.light() + '%'
         : t === 'distance' ? sim.distance() + ' 公分' : t === 'force' ? (sim.pressed() ? '被按下' : '未按下') : '';
     }
@@ -275,6 +278,7 @@
     $('fs-info').textContent = '計時器 ' + sim.timer().toFixed(1) + ' 秒　轉向角度 ' + sim.yaw() + '°　距離 ' + (sim.ports.D === 'distance' ? sim.distance() + ' 公分' : '—');
   }
   setInterval(refreshHub, 100);
+  $('btn-gowire').onclick = () => { if (SP.showView) SP.showView('wire'); };
   for (const side of ['left', 'right']) {      // 主機的左右按鈕：按住就是按下
     const el = $('btn-hub-' + side);
     el.addEventListener('pointerdown', (e) => { sim.buttons[side] = performance.now(); el.setPointerCapture(e.pointerId); el.classList.add('down'); });
@@ -399,8 +403,8 @@
     tops.forEach((b) => { if (!isHat(b) && b.type !== 'procedures_defnoreturn' && !b.isShadow()) out.push({ level: 'warn', msg: '這個積木沒有接在事件積木下面，不會被執行。', blockId: b.id }); });
     ws.getAllBlocks(false).forEach((b) => {
       const need = SENSOR_TYPE[b.type], p = need && b.getFieldValue('PORT');
-      if (MOTOR_TYPES.has(b.type) && sim.ports[b.getFieldValue('PORT')] !== 'motor') out.push({ level: 'error', msg: '埠 ' + b.getFieldValue('PORT') + (sim.ports[b.getFieldValue('PORT')] === 'none' ? ' 沒有接馬達' : ' 接的是' + DEVNAME[sim.ports[b.getFieldValue('PORT')]] + '，不是馬達') + '（請到「元件模擬」的接口或「主機與裝置」設定）。', blockId: b.id });
-      if (need && sim.ports[p] !== need) out.push({ level: 'error', msg: '埠 ' + p + (sim.ports[p] === 'none' ? ' 沒有連接' + SENSOR_NAME[need] : ' 接的是' + DEVNAME[sim.ports[p]] + '，不是' + SENSOR_NAME[need]) + '（請到「元件模擬」的接口或「主機與裝置」設定）。', blockId: b.id });
+      if (MOTOR_TYPES.has(b.type) && sim.ports[b.getFieldValue('PORT')] !== 'motor') out.push({ level: 'error', msg: '埠 ' + b.getFieldValue('PORT') + (sim.ports[b.getFieldValue('PORT')] === 'none' ? ' 沒有接馬達' : ' 接的是' + DEVNAME[sim.ports[b.getFieldValue('PORT')]] + '，不是馬達') + '（請到「接線」分頁插好接口）。', blockId: b.id });
+      if (need && sim.ports[p] !== need) out.push({ level: 'error', msg: '埠 ' + p + (sim.ports[p] === 'none' ? ' 沒有連接' + SENSOR_NAME[need] : ' 接的是' + DEVNAME[sim.ports[p]] + '，不是' + SENSOR_NAME[need]) + '（請到「接線」分頁插好接口）。', blockId: b.id });
       b.inputList.forEach((inp) => {
         const c = inp.connection;
         if (inp.type === 1 && c && !c.targetBlock() && c.getCheck() && c.getCheck().includes('Boolean')) out.push({ level: 'warn', msg: '缺少條件：這個積木的「條件」是空的。', blockId: b.id });
@@ -467,7 +471,6 @@
     $('proj-name').value = d.name || '未命名專案';
     Object.assign(sim.ports, { A: 'motor', B: 'motor', C: 'color', D: 'distance', E: 'force', F: 'none' });
     if (d.ports) for (const p of 'ABCDEF') if (d.ports[p]) sim.ports[p] = d.ports[p];
-    for (const p of 'ABCDEF') portEl[p + 'sel'].value = sim.ports[p];
     applySettings(d.settings || {});
     pySrc.value = d.py || ''; pyDirty = !!d.pyDirty && !!d.py; clearErrors(); showTab('out');
     setMode(d.mode === 'python' ? 'python' : 'blocks');
@@ -503,7 +506,6 @@
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     try { restore(JSON.parse(await file.text())); say('已開啟：' + file.name); } catch (err) { say('無法開啟這個檔案：' + err.message, true); }
   };
-  $('btn-new').onclick = () => { if (confirm('要建立新專案嗎？目前未儲存的內容會消失。')) restore({ workspace: DEFAULT, name: '未命名專案' }); };
   $('btn-help').onclick = () => $('help').showModal();
 
   const nb = (x) => ({ shadow: { type: 'math_number', fields: { NUM: x } } });
@@ -577,7 +579,7 @@
     isRunning: () => running, isPyDirty: () => pyDirty, mode: () => mode, restore, clearData,
     rebuildHome() { let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* 略 */ } buildHome(sv); },
     loadPython(code) { pySrc.value = code; pyDirty = true; $('py-note').textContent = '已放入範例（不會變回積木）'; setMode('python'); updateGutter(); autosave(); },
-    refreshPortSelects() { for (const p of 'ABCDEF') if (portEl[p + 'sel']) portEl[p + 'sel'].value = sim.ports[p]; autosave(); },
+    refreshPortSelects() { for (const p of 'ABCDEF') if (portEl[p + 'name']) portEl[p + 'name'].textContent = DEVLABEL[sim.ports[p]] || sim.ports[p]; autosave(); },
   };
   if (SP.onUiReady) SP.onUiReady();
 })(window.SP = window.SP || {});

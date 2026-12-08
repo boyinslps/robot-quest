@@ -86,7 +86,7 @@
     let audio = null, osc = null, seen = {};
     let msgs = {}, handled = {}, receivers = {}, killed = new Set(), threadCount = 0;
     const DEV = { motor: '馬達', color: '顏色感測器', distance: '距離感測器', force: '力感測器' };
-    const wrongPort = (p, type) => '埠 ' + p + (sim.ports[p] === 'none' ? ' 沒有連接' + DEV[type] : ' 接的是' + DEV[sim.ports[p]] + '，不是' + DEV[type]) + '（請到「元件模擬」的接口或「主機與裝置」確認）';
+    const wrongPort = (p, type) => '埠 ' + p + (sim.ports[p] === 'none' ? ' 沒有連接' + DEV[type] : ' 接的是' + DEV[sim.ports[p]] + '，不是' + DEV[type]) + '（請到「接線」分頁插好接口）';
     const motorOf = (p) => {
       const m = sim.mot[p]; if (!m) throw new Error('沒有「' + p + '」這個埠');
       if (sim.ports[p] !== 'motor') throw new Error(wrongPort(p, 'motor'));

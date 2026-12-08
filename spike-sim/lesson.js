@@ -70,7 +70,7 @@
 
   lesson({ id: 'light', title: '母體燈', glyph: '1', color: '#b896f8', icon: 'light', view: 'comp', parts: ['hub'], desc: '讓主機的小燈亮出笑臉。',
     allow: ['sp_start', 'sp_light_image'], steps: [
-      INFO('主機正面有 25 顆小燈。這一課，我們讓它亮出一張笑臉！', '右邊「元件模擬」裡的就是你的主機。'),
+      INFO('主機正面有 25 顆小燈。這一課，我們讓它亮出一張笑臉！', '右邊「零件」分頁裡的就是你的主機。'),
       HAT('把「當程式開始」拖到中間的程式區。', 'sp_start', '它在左邊黃色的「事件」類別。'),
       AFTER('把「亮起」拖出來，接在「當程式開始」下面。', 'sp_light_image', 'sp_start', '它在紫色的「燈光」類別。放近一點，就會自己貼上去。'),
       SET('點一下「亮起」裡的小圖案，選一張笑臉。', 'sp_light_image', { field: 'IMG' }, (c) => ['3', '4'].includes(c.field('sp_light_image', 'IMG')), '選「開心」或「微笑」。'),

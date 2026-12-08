@@ -299,10 +299,10 @@
     }, destroy() { ro.disconnect(); } };
   }
 
-  /* ---------- 接口提示列（接口一律到「接口連接」分頁插拔） ---------- */
+  /* ---------- 接口提示列（接口一律到「接線」分頁插拔） ---------- */
   const DEVNAME = { motor: '馬達', color: '顏色感測器', dist: '距離感測器', force: '力感測器' };
   const DEVTYPE = { motor: 'motor', color: 'color', dist: 'distance', force: 'force' };
-  const portline = H('div', { class: 'comp-portline' }), plList = H('div', { class: 'pl-list' }), plGo = H('button', { type: 'button', class: 'pl-go', text: '到接口連接改接口 →' });
+  const portline = H('div', { class: 'comp-portline' }), plList = H('div', { class: 'pl-list' }), plGo = H('button', { type: 'button', class: 'pl-go', text: '到接線改接口 →' });
   plGo.onclick = () => showView('wire'); portline.append(plList, plGo);
   let plSig = '';
   function renderPortline(ids) {
@@ -343,7 +343,7 @@
   }
   setInterval(refresh, 300);
 
-  /* ---------- 切換：場地模擬 / 元件模擬 ---------- */
+  /* ---------- 切換：場地 / 零件 / 接線 ---------- */
   let view = 'field', raf = 0;
   /* ---------- 右側欄寬度：分隔線拖曳、每個分頁各記一個寬度、「放大」切換 ---------- */
   const sideEl = document.querySelector('.side'), splitter = $('splitter'), widenBtn = $('btn-widen');
@@ -363,12 +363,12 @@
     clearTimeout(sideTimer); sideTimer = setTimeout(() => window.dispatchEvent(new Event('resize')), 220);   // 動畫結束後讓 3D 與場地畫布重算
     window.dispatchEvent(new Event('resize'));
   }
-  if (widenBtn) widenBtn.onclick = () => { widen = !widen; widenBtn.setAttribute('aria-pressed', widen ? 'true' : 'false'); widenBtn.textContent = widen ? '⤡ 還原' : '⤢ 放大'; sideApply(); };
+  if (widenBtn) widenBtn.onclick = () => { widen = !widen; widenBtn.setAttribute('aria-pressed', widen ? 'true' : 'false'); widenBtn.textContent = widen ? '⤡' : '⤢'; widenBtn.title = widen ? '還原右側寬度' : '放大右側（積木區縮到最小）'; widenBtn.setAttribute('aria-label', widenBtn.title); sideApply(); };
   let sdrag = false;
   if (splitter) {
     splitter.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return; e.preventDefault(); try { splitter.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ } sdrag = true; splitter.classList.add('on'); sideEl.classList.add('dragging');
-      if (widen && widenBtn) { widen = false; widenBtn.setAttribute('aria-pressed', 'false'); widenBtn.textContent = '⤢ 放大'; }
+      if (widen && widenBtn) { widen = false; widenBtn.setAttribute('aria-pressed', 'false'); widenBtn.textContent = '⤢'; widenBtn.title = '放大右側（積木區縮到最小）'; widenBtn.setAttribute('aria-label', widenBtn.title); }
     });
     splitter.addEventListener('pointermove', (e) => {
       if (!sdrag) return;

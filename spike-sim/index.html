@@ -41,8 +41,6 @@
       <button type="button" data-mode="python">Python</button>
     </div>
     <div class="grow"></div>
-    <div class="hubchip"><i></i>主機：模擬中</div>
-    <button class="tbtn" id="btn-new" type="button">新增</button>
     <button class="tbtn" id="btn-open" type="button">開啟</button>
     <button class="tbtn" id="btn-save" type="button">儲存</button>
     <button class="tbtn ghost" id="btn-help" type="button">說明</button>
@@ -78,25 +76,29 @@
         <div class="lc-foot"><button class="lc-arrow" id="lc-prev" type="button" aria-label="上一步">‹</button><div class="lc-dots" id="lc-dots"></div><button class="lc-arrow" id="lc-next" type="button" aria-label="下一步">›</button></div>
       </section>
       <nav class="viewtabs" id="viewtabs" aria-label="模擬畫面">
-        <button type="button" data-view="field" class="on">場地模擬</button>
-        <button type="button" data-view="comp">元件模擬<span class="badge" id="comp-badge" hidden>0</span></button>
-        <button type="button" data-view="wire">接口連接</button>
-        <button type="button" class="widen" id="btn-widen" aria-pressed="false" title="把右側放到最大（積木區縮到最小）">⤢ 放大</button>
-        <button type="button" class="cleardata" id="btn-cleardata" title="把馬達圈數、偏航角、計時器、燈、軌跡和輸出訊息全部歸零（不會動到車子的位置和你的程式）">清除數據</button>
+        <button type="button" data-view="field" class="on">場地</button>
+        <button type="button" data-view="comp">零件<span class="badge" id="comp-badge" hidden>0</span></button>
+        <button type="button" data-view="wire">接線</button>
+        <button type="button" class="widen" id="btn-widen" aria-pressed="false" title="放大右側（積木區縮到最小）" aria-label="放大右側">⤢</button>
       </nav>
       <div id="tab-field">
       <div class="card stage-card" id="stage-card">
         <div class="card-h">
-          <div class="vtabs" role="tablist" aria-label="畫面">
-            <button type="button" id="vt-2d" class="on">場地</button>
-            <button type="button" id="vt-3d">3D 車子</button>
-          </div>
-          <span class="grow"></span>
           <label class="sel">場地 <select id="scene"></select></label>
-          <label class="sel">速度 <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
-          <button class="pill" id="btn-edit" type="button" aria-pressed="false">布置場地</button>
-          <button class="pill" id="btn-ruler" type="button" aria-pressed="false" title="在場地上拖曳，量兩點相距幾公分">尺</button>
+          <label class="sel">播放速度 <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+          <div class="hacts">
+          <div class="menuwrap" id="toolwrap">
+            <button class="pill" id="btn-tools" type="button" aria-haspopup="true" aria-expanded="false" aria-pressed="false">工具 ▾</button>
+            <div class="menu" id="toolmenu" hidden>
+              <button class="mitem" id="btn-edit" type="button" aria-pressed="false" title="在場地上放方塊、牆、色紙、膠帶">布置場地</button>
+              <button class="mitem" id="btn-ruler" type="button" aria-pressed="false" title="在場地上拖曳，量兩點相距幾公分">尺（量距離）</button>
+              <label class="mitem"><input type="checkbox" id="chk-trail" checked> 顯示軌跡</label>
+              <label class="mitem"><input type="checkbox" id="chk-cone" checked> 顯示感測範圍</label>
+            </div>
+          </div>
+          <button class="pill" id="vt-3d" type="button" aria-pressed="false" title="用 3D 看小車和場地">3D 車子</button>
           <button class="pill" id="btn-fs" type="button">全螢幕</button>
+          </div>
         </div>
 
         <div class="editbar" id="editbar" hidden>
@@ -109,9 +111,9 @@
             <button type="button" class="tool" data-tool="erase" title="點物件刪除">橡皮擦</button>
           </div>
           <label class="sel">顏色 <select id="paint-color"><option value="black">黑色</option><option value="red">紅色</option><option value="yellow">黃色</option><option value="green">綠色</option><option value="blue">藍色</option><option value="white">白色</option></select></label>
-          <label class="chk"><input type="checkbox" id="chk-snap" checked> 對齊 5 公分</label>
           <button class="pill" id="btn-setstart" type="button" title="把機器人現在的位置和方向當成起點">設為起點</button>
-          <button class="pill" id="btn-clearcustom" type="button">清除我放的物件</button>
+          <button class="pill" id="btn-clearcustom" type="button" title="清掉你放的所有方塊、色紙和膠帶">全部清掉</button>
+          <button class="pill done" id="btn-editdone" type="button">完成</button>
           <div class="props" id="props" hidden>
             <span class="muted" id="props-title">物件</span>
             <label>寬 <input type="number" id="prop-w" min="2" max="300" step="1"> 公分</label>
@@ -125,25 +127,17 @@
         <div class="view3d" id="wrap3d" hidden>
           <div id="three-host"></div>
           <div class="v3bar">
-            <span class="muted">滑鼠拖曳＝旋轉、滾輪＝縮放、右鍵拖曳＝平移</span>
+            <span class="muted" title="右鍵拖曳＝平移">拖曳＝旋轉、滾輪＝縮放</span>
             <button class="pill small camon" data-cam="follow" type="button">跟隨小車</button>
             <button class="pill small" data-cam="arena" type="button">場地全景</button>
-            <button class="pill small" data-view="iso" type="button">立體</button>
-            <button class="pill small" data-view="front" type="button">正視</button>
-            <button class="pill small" data-view="right" type="button">側視</button>
-            <button class="pill small" data-view="top" type="button">上視</button>
-            <button class="pill small" data-view="back" type="button">後視</button>
+            <label class="sel v3sel">視角 <select id="v3view"><option value="iso">立體</option><option value="front">正視</option><option value="right">側視</option><option value="back">後視</option><option value="top">上視</option></select></label>
           </div>
           <div class="v3note" id="v3note">這是簡化的小車模型（輪子直徑 5.6 公分、兩輪相距 11.2 公分），和真的積木車長得不完全一樣。場地和障礙物會跟著「整車場地」同步。</div>
         </div>
         <div class="stage-bar" id="stagebar2d">
-          <button class="pill" id="btn-reset" type="button">重設位置</button>
-          <button class="pill" id="btn-rotl" type="button">逆時針 15°</button>
-          <button class="pill" id="btn-rotr" type="button">順時針 15°</button>
-          <label class="chk"><input type="checkbox" id="chk-trail" checked> 軌跡</label>
-          <button class="pill" id="btn-clear" type="button">清除軌跡</button>
-          <label class="chk"><input type="checkbox" id="chk-cone" checked> 感測範圍</label>
-          <button class="pill hold" id="btn-hand" type="button" title="按住＝用手壓住力感測器">按住：用手按力感測器</button>
+          <button class="pill reset" id="btn-reset" type="button" title="車子回到起點，行駛軌跡、馬達圈數、計時器、輸出訊息全部歸零（不動程式、不清你布置的物件）">重來</button>
+          <button class="pill icon" id="btn-rotl" type="button" title="逆時針 15°" aria-label="逆時針 15 度">↺</button>
+          <button class="pill icon" id="btn-rotr" type="button" title="順時針 15°" aria-label="順時針 15 度">↻</button>
         </div>
         <div class="fs-runbar">
           <button class="fsbtn run" id="fs-run" type="button">執行程式</button>
@@ -153,7 +147,7 @@
       </div>
 
       <div class="card hub-card">
-        <div class="card-h"><span class="card-t">主機與裝置</span><span class="muted" id="val-timer"></span></div>
+        <div class="card-h"><span class="card-t">主機與裝置</span><span class="muted" id="val-timer"></span><button class="pill small" id="btn-gowire" type="button" title="到「接線」分頁插拔馬達和感測器">改接線 →</button></div>
         <div class="hubgrid">
           <div class="ports" id="ports-left"></div>
           <div class="hub">
@@ -202,14 +196,14 @@
   <h2>使用說明</h2>
   <ul>
     <li><b>寫程式</b>：從左邊的類別拖積木到中間，接在「當程式開始」下面，按右下角綠色 ▶ 執行。</li>
-    <li><b>機器人</b>：預設馬達 A 是左輪、馬達 B 是右輪（輪徑 5.6 公分、輪距 11.2 公分）。可以拖曳機器人、旋轉按鈕調整方向，「重設位置」回到起點。</li>
-    <li><b>裝置</b>：A～F 六個接口都可以接馬達、顏色、距離或力感測器（或空著）。積木上的埠要和接的零件一致，否則會出現錯誤訊息。可以在「主機與裝置」選，也可以在「元件模擬」最上面一排用滑鼠把零件拖來拖去。預設 A、B＝馬達，C＝顏色、D＝距離、E＝力。</li>
-    <li><b>布置場地</b>：按「布置場地」可以拖曳畫出方塊（機器人推得動）、牆、色紙、黑線膠帶，用「橡皮擦」刪除；「設為起點」會把機器人現在的位置當起點。「全螢幕」可以放大場地，上課投影很方便。「3D 車子」可以旋轉、縮放小車，程式跑起來輪子會跟著轉。</li>
+    <li><b>機器人</b>：預設馬達 A 是左輪、馬達 B 是右輪（輪徑 5.6 公分、輪距 11.2 公分）。可以拖曳機器人、按 ↺ ↻ 調整方向，按「重來」讓車子回到起點（軌跡、馬達圈數、計時器也一起歸零）。</li>
+    <li><b>裝置</b>：A～F 六個接口都可以接馬達、顏色、距離或力感測器（或空著）。積木上的埠要和接的零件一致，否則會出現錯誤訊息。要改接法，到右邊的「接線」分頁，把零件的插頭拖到主機的接口。預設 A、B＝馬達，C＝顏色、D＝距離、E＝力。</li>
+    <li><b>布置場地</b>：按「工具」→「布置場地」，可以拖曳畫出方塊（機器人推得動）、牆、色紙、黑線膠帶，用「橡皮擦」刪除；「設為起點」會把機器人現在的位置當起點。「全螢幕」可以放大場地，上課投影很方便。按「3D 車子」可以旋轉、縮放小車，程式跑起來輪子會跟著轉。</li>
     <li><b>感測器位置</b>：顏色感測器在機器人前方底部，距離感測器在最前方中央，力感測器是前方的碰撞探針。</li>
     <li><b>轉向角度</b>：順時針為正，範圍 −180～179。程式一開始會自動歸零。</li>
     <li><b>學習任務</b>：首頁的「學習任務」會一步一步帶你拖積木。看右上角的「目前任務」，橘色框和小手會指出要拿哪一塊、放在哪裡；做對了會自動換下一步。</li>
-    <li><b>清除數據</b>：右邊「元件模擬」旁邊的按鈕，會把馬達的圈數、偏航角、計時器、燈、行駛軌跡和輸出訊息全部歸零，不會動到車子的位置和你的程式。（LEGO 沒有一次清全部的積木，要用「重設計時器」「將偏航角設為 0」「將相對位置設為 0」分開重設。）</li>
-    <li><b>場地模擬／元件模擬</b>：右邊上方可以切換。「場地模擬」看車子在場地上跑；「元件模擬」會把你積木用到的零件（馬達、感測器、母體燈、陀螺儀）放出來，直接用滑鼠玩：按住圓鈕＝按壓、拖轉盤＝轉馬達、拖色塊或物體到感測器前面、拖主機＝傾斜。零件多的時候會自動分成好幾格。</li>
+    <li><b>重來</b>：場地下面的「重來」會讓車子回到起點，並把馬達的圈數、偏航角、計時器、燈、行駛軌跡和輸出訊息全部歸零，不會動到你的程式和布置的物件。（LEGO 沒有一次清全部的積木，要用「重設計時器」「將偏航角設為 0」「將相對位置設為 0」分開重設。）</li>
+    <li><b>場地／零件／接線</b>：右邊上方可以切換。「場地」看車子在場地上跑；「零件」會把你積木用到的零件（馬達、感測器、母體燈、陀螺儀）放出來，直接用滑鼠玩：按住圓鈕＝按壓、拖轉盤＝轉馬達、拖色塊或物體到感測器前面、拖主機＝傾斜。零件多的時候會自動分成好幾格；零件右上角「⤢」可以單獨放大，放大後才有切換視角的按鈕。「接線」分頁用來插拔馬達和感測器。</li>
     <li><b>事件積木</b>：每一個「當…」積木是一條獨立的程式，會同時執行。主機的「左」「右」按鈕可以用滑鼠按住。</li>
     <li><b>對照官方</b>：積木與 Python 的名稱、預設值依 LEGO SPIKE 官方說明。模擬器還沒有的功能（音樂、圖表、天氣…）會在報錯台告訴你。</li>
     <li><b>Python</b>：上方切到「Python」會把積木轉成 SPIKE App 3 風格的 Python，也可以直接改。Python 改過之後不會變回積木。LEGO 官方入門頁的寫法可以直接貼：由上往下執行、<code>time.sleep_ms()</code>、<code>motor.run_for_degrees(...)</code> 不加 <code>await</code> 都行（模擬器會自動處理）。</li>
