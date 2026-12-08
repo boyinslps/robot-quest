@@ -276,7 +276,7 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 
 /* ===== 接口連接 ===== */
 .wire-wrap{background: #FFF8EC;border:1px solid #e2e8f0;border-radius:14px;padding:10px;margin:10px 0}
-.wire-svg{width:100%;height:auto;max-height:640px;display:block;user-select:none;touch-action:none}
+.wire-svg{width:100%;height:auto;display:block;user-select:none;touch-action:none}
 .wire-hint{margin:6px 4px 2px;color:#475569;font-size:.9rem}
 .wire-svg .wcard{fill:#f8fafc;stroke:#e2e8f0;stroke-width:2}
 .wire-svg .wname{font-size:15px;font-weight:700;fill:#334155}
@@ -377,7 +377,7 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 /* 接口連接 */
 .wire-wrap { display: flex; flex-direction: column; }
 .wire-wrap .wire-hint { order: -1; font-size: 13px; margin: 0 4px 8px; }
-.wire-svg { width: 100%; height: auto; max-height: calc(100vh - 230px); }
+.wire-svg { width: 100%; height: auto; }   /* 高度由 ports.js 的 fit() 依剩餘空間設定 */
 .part { container-type: inline-size; }
 /* 零件上平常只有「?」和「⤢」；切換視角的按鈕只在「⤢」放大後才出現 */
 .p3d-bar { display: none; }

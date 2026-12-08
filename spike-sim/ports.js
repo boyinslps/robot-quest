@@ -13,13 +13,14 @@
   const ASPECT = { motor: 480 / 360, color: 480 / 360, distance: 480 / 360, force: 480 / 360 };
 
   const W = 900, HH = 740;
+  const PS = 1.3;   // 插頭放大倍數（好抓）
   const HUB = { x: 225, y: 20, w: 450, h: 703 }, K = 450 / 512;   // 主機正上方圖（render/hub-top.png 512×800，8 像素＝1 公釐）
   // 接口位置（主機圖座標）：左邊 A、C、E，右邊 B、D、F；開口在長邊
   const SOCK = {};
   [['A', 32, 272], ['C', 32, 400], ['E', 32, 528], ['B', 480, 272], ['D', 480, 400], ['F', 480, 528]].forEach(([p, x, y]) => { SOCK[p] = { x: HUB.x + x * K, y: HUB.y + y * K, dir: x < 200 ? 1 : -1 }; });   // dir：插頭朝向（1＝往右插進去）
 
   const root = $('tab-wire'); if (!root) return;
-  const svg = S('svg', { viewBox: '0 0 ' + W + ' ' + HH, class: 'wire-svg', role: 'application', 'aria-label': '接口連接：拖曳零件的插頭到主機的接口' });
+  const svg = S('svg', { viewBox: '4 8 ' + (W - 8) + ' ' + (HH - 16), class: 'wire-svg', role: 'application', 'aria-label': '接口連接：拖曳零件的插頭到主機的接口' });
   root.append(svg);
   const defs = S('defs');
   defs.innerHTML = '<filter id="wsh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".25"/></filter>';
@@ -60,8 +61,8 @@
   for (const p of ALL) { const s = SOCK[p]; const t = S('text', { x: s.x + (s.dir === 1 ? 44 : -44), y: s.y + 5, class: 'wlabel', 'text-anchor': 'middle' }); gLabel.append(t); sockLabel[p] = t; }
 
   /* ----- 零件（官方圖）與插頭 ----- */
-  const CARD = { w: 170, h: 118 };
-  const slotPos = { L: [[20, 40], [20, 200], [20, 360]], R: [[710, 40], [710, 200], [710, 360]] };
+  const CARD = { w: 184, h: 130 };
+  const slotPos = { L: [[6, 36], [6, 196], [6, 356]], R: [[710, 36], [710, 196], [710, 356]] };
   const insts = [];
   function addInst(type, side, slot, id) {
     const p = (slotPos[side][slot] || slotPos[side][2]); const i = { id, type, side, slot, port: null, cx: p[0], cy: p[1], plug: null, el: {} };
@@ -69,9 +70,9 @@
     i.org = org; i.rest = { x: org.x + (side === 'L' ? 62 : -62), y: org.y + 12 }; i.plug = { x: i.rest.x, y: i.rest.y, dir: side === 'L' ? 1 : -1 };
     // 零件圖
     const g = S('g', { class: 'wpart', 'data-inst': id, transform: 'translate(' + p[0] + ',' + p[1] + ')' });
-    const asp = ASPECT[type], iw = Math.min(CARD.w, (CARD.h - 22) * asp), ih = iw / asp;
+    const asp = ASPECT[type], iw = Math.min(CARD.w - 8, (CARD.h - 22) * asp), ih = iw / asp;
     g.append(S('rect', { x: 0, y: 0, width: CARD.w, height: CARD.h, rx: 12, class: 'wcard' }));
-    g.append(S('image', { href: IMG[type], x: (CARD.w - iw) / 2, y: 4 + (CARD.h - 24 - ih) / 2, width: iw, height: ih }));
+    g.append(S('image', { href: IMG[type], x: (CARD.w - iw) / 2, y: 2 + (CARD.h - 22 - ih) / 2, width: iw, height: ih }));
     const nm = S('text', { x: CARD.w / 2, y: CARD.h - 6, class: 'wname', 'text-anchor': 'middle' }); nm.textContent = ZH[type]; g.append(nm);
     gParts.append(g);
     // 線
@@ -81,7 +82,7 @@
     pg.append(S('rect', { x: -34, y: -14, width: 34, height: 28, rx: 5, class: 'wplug-shell' }));
     for (let k = 0; k < 6; k++) pg.append(S('rect', { x: -26 + k * 3.6, y: -9, width: 2, height: 18, class: 'wplug-pin' }));
     pg.append(S('rect', { x: -6, y: -11, width: 6, height: 22, rx: 2, class: 'wplug-tip' }));
-    pg.append(S('rect', { x: -42, y: -20, width: 52, height: 40, class: 'wplug-hit', fill: 'transparent' }));   // 好抓的區域（約 48×40）
+    pg.append(S('rect', { x: -46, y: -22, width: 58, height: 44, class: 'wplug-hit', fill: 'transparent' }));   // 好抓的區域（放大後約 75×57）
     gPlug.append(pg);
     i.el = { cab, cab2, pg, g };
     insts.push(i); bindDrag(i);
@@ -92,12 +93,12 @@
   function extraInst(type) { extra++; const side = 'R'; return addInst(type, side, 2, type + '+' + extra); }
 
   function draw(i) {
-    const pl = i.plug, tail = { x: pl.x - pl.dir * 34, y: pl.y };
+    const pl = i.plug, tail = { x: pl.x - pl.dir * 34 * PS, y: pl.y };
     const o = i.org, sgn = i.side === 'L' ? 1 : -1;
     const dist = Math.hypot(tail.x - o.x, tail.y - o.y), sag = dist < 140 ? 46 : 18;
     const d = 'M' + o.x + ' ' + o.y + ' C' + (o.x + sgn * 80) + ' ' + (o.y + sag) + ' ' + (tail.x - pl.dir * 80) + ' ' + (tail.y + sag) + ' ' + tail.x + ' ' + tail.y;
     i.el.cab.setAttribute('d', d); i.el.cab2.setAttribute('d', d);
-    i.el.pg.setAttribute('transform', 'translate(' + pl.x + ',' + pl.y + ') scale(' + pl.dir + ',1)');
+    i.el.pg.setAttribute('transform', 'translate(' + pl.x + ',' + pl.y + ') scale(' + (pl.dir * PS) + ',' + PS + ')');
   }
 
   /* ----- 動畫：插頭滑到目標位置 ----- */
@@ -179,7 +180,7 @@
     function down(e, fromCard) {
       if (e.button !== 0 || st) return; e.preventDefault();
       const q = pt(e), pl = i.plug;
-      st = { id: e.pointerId, from: i.port, offx: fromCard ? -pl.dir * 17 : q.x - pl.x, offy: fromCard ? 0 : q.y - pl.y, sx: e.clientX, sy: e.clientY, started: false };
+      st = { id: e.pointerId, from: i.port, offx: fromCard ? -pl.dir * 17 * PS : q.x - pl.x, offy: fromCard ? 0 : q.y - pl.y, sx: e.clientX, sy: e.clientY, started: false };
       gPlug.append(pg);   // 先調到最上層，再抓指標（順序反過來 capture 會被 append 弄掉）
       try { pg.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ }
       window.addEventListener('pointermove', onMove, true); window.addEventListener('pointerup', onUp, true); window.addEventListener('pointercancel', onCancel, true);
@@ -192,8 +193,19 @@
 
   root.append(Object.assign(document.createElement('p'), { className: 'wire-hint', textContent: '按住插頭拖到主機接口 A～F 放開就插好；拖到空白處放開就拔掉。按 Esc 取消。插到已經有零件的接口，兩個會互換。程式裡寫的接口要和插的接口一樣。' }));
 
+  /* 讓接線圖剛好填滿右側欄剩下的高度（寬度不夠時以寬度為準，不會變形） */
+  function fit() {
+    if (!visible) return;
+    if (window.innerWidth <= 1000) { svg.style.height = ''; return; }   // 窄螢幕：右側欄排在下面、整頁捲動
+    svg.style.height = '';
+    const top = svg.getBoundingClientRect().top, vb = svg.viewBox.baseVal;
+    const byWidth = svg.clientWidth * vb.height / vb.width, avail = window.innerHeight - top - 14;
+    svg.style.height = Math.round(Math.max(300, Math.min(byWidth, avail))) + 'px';
+  }
+  window.addEventListener('resize', fit);
+
   SP.wire = {
-    show() { visible = true; sync(); kick(); },
+    show() { visible = true; sync(); kick(); fit(); setTimeout(fit, 260); },
     hide() { visible = false; },
     sync,
     insts,

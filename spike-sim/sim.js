@@ -5,6 +5,7 @@
   'use strict';
   const PX = 3, W = 300, H = 200, DT = 0.01;
   const WHEEL_D = 5.6, TRACK = 11.2, HL = 8, HW = 6;
+  const HANDLE_GAP = 8, HANDLE_R = 4.2, HANDLE_HIT = 8;   // 旋轉把手：離車頭 8 公分、半徑 4.2 公分、可點範圍 8 公分（場地縮小時也抓得到）
   const STOP = Object.assign(new Error('程式已停止'), { stop: true });
   const rad = (d) => d * Math.PI / 180;
 
@@ -160,7 +161,7 @@
       this.led = new Array(25).fill(0); this.displayText = '';
       this.hand = { color: null, dist: null, force: null, pitch: 0, roll: 0, gesture: null, gestureUntil: 0, taps: 0 };   // 手動介入各個機構
       this.lifted = false; this.distLights = [0, 0, 0, 0];
-      this.view = null; this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false; this.ruler = null;
+      this.view = null; this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false; this.ruler = null; this.robotSel = false; this.rotating = false; this.hoverHandle = false;
       this.loadScene('blank');
       this._last = performance.now();
       const loop = (t) => { const dt = Math.min((t - this._last) / 1000, 0.05); this._last = t;
@@ -255,6 +256,23 @@
     }
     clearTrail() { this.trail.getContext('2d').clearRect(0, 0, this.trail.width, this.trail.height); this.trailVersion = (this.trailVersion || 0) + 1; }
     rotateBy(deg) { this.th += rad(deg); this.lastMoveT = this.simTime; }
+    /* 旋轉把手：選取機器人時出現在車頭前方，拖著它就能轉車子 */
+    handlePos() {
+      const [x, y] = this.local(0, -(HL + HANDLE_GAP));
+      return [Math.max(4, Math.min(W - 4, x)), Math.max(4, Math.min(H - 4, y))];
+    }
+    hitHandle(cx, cy) { if (!this.robotSel) return false; const [hx, hy] = this.handlePos(); return Math.hypot(cx - hx, cy - hy) <= HANDLE_HIT; }
+    /* 轉到指定角度（弧度）：走最短方向、每 3 度檢查一次，碰到牆或方塊就停住，不會穿過去 */
+    rotateTo(target) {
+      let d = target - this.th; d = Math.atan2(Math.sin(d), Math.cos(d));
+      const n = Math.max(1, Math.ceil(Math.abs(d) / rad(3))), step = d / n, wasIn = this.collides(this.x, this.y, this.th);
+      for (let i = 0; i < n; i++) {
+        const t = this.th + step;
+        if (!wasIn && this.collides(this.x, this.y, t)) break;
+        this.th = t;
+      }
+      this.lastMoveT = this.simTime;
+    }
 
     /* --- 驅動 --- */
     drive(l, r) { this.mL.dps = l * 10; this.mR.dps = r * 10; }
@@ -499,7 +517,29 @@
       g.beginPath(); g.arc(0, -6.5, 1.1, 0, 7); g.fill(); g.stroke();
       g.fillStyle = '#d93025'; g.beginPath(); g.moveTo(0, -5.6); g.lineTo(-1.4, -3.8); g.lineTo(1.4, -3.8); g.fill();
       g.restore();
+      if (this.robotSel && !this.ruler) this.drawHandle(g);
       if (this.ruler) this.drawRuler(g, this.ruler);
+    }
+    drawHandle(g) {
+      const [hx, hy] = this.handlePos(), on = this.rotating || this.hoverHandle;
+      g.save();
+      g.strokeStyle = 'rgba(45,124,255,.45)'; g.lineWidth = 0.4; g.setLineDash([1.2, 1.2]);
+      g.beginPath(); g.arc(this.x, this.y, HL + HANDLE_GAP, 0, Math.PI * 2); g.stroke();                     // 旋轉的軌道
+      g.setLineDash([]); g.lineWidth = 0.6; g.beginPath(); const [fx, fy] = this.local(0, -HL); g.moveTo(fx, fy); g.lineTo(hx, hy); g.stroke();
+      g.fillStyle = on ? '#1c4fb5' : '#2d7cff'; g.strokeStyle = '#fff'; g.lineWidth = 0.7;
+      g.beginPath(); g.arc(hx, hy, HANDLE_R, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 0.8; g.lineCap = 'round';                                          // 圓弧箭頭
+      g.beginPath(); g.arc(hx, hy, 1.9, -2.4, 0.9); g.stroke();
+      const ax = hx + 1.9 * Math.cos(0.9), ay = hy + 1.9 * Math.sin(0.9);
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(ax + 1.5, ay - 1.2); g.lineTo(ax - 2, ay - 0.7); g.lineTo(ax + 0.3, ay + 1.9); g.closePath(); g.fill();
+      if (this.rotating) {
+        const deg = ((Math.round(this.th * 180 / Math.PI) % 360) + 360) % 360, label = deg + '°', fs = 6;
+        g.font = `bold ${fs}px "Noto Sans TC","Microsoft JhengHei",sans-serif`; g.textAlign = 'center';
+        const ty = hy < 14 ? hy + HANDLE_R + fs + 1 : hy - HANDLE_R - 1.5, tw = g.measureText(label).width;
+        g.fillStyle = 'rgba(255,248,236,.92)'; g.fillRect(hx - tw / 2 - 1.2, ty - fs + 0.5, tw + 2.4, fs + 1);
+        g.fillStyle = '#1c4fb5'; g.fillText(label, hx, ty);
+      }
+      g.restore();
     }
   }
   SP.Sim = Sim;

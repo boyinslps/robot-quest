@@ -43,7 +43,9 @@
   SP.SCENES.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; $('scene').appendChild(o); });
   $('scene').onchange = () => {
     if (sim.hasCustom() && !confirm('換場地會清掉你放的方塊、色紙和膠帶，確定要換嗎？')) { $('scene').value = sim.scene.id; return; }
+    const wasRunning = running;
     stopProgram(); sim.loadScene($('scene').value); refreshProps(); autosave();
+    if (wasRunning) say('已停止程式並換場地');
   };
 
   $('speed').onchange = () => { sim.mul = Number($('speed').value); };
@@ -72,7 +74,7 @@
   const snap = (v) => Math.round(v / 5) * 5;      // 一律對齊 5 公分
   const clampX = (v) => Math.max(0, Math.min(300, v)), clampY = (v) => Math.max(0, Math.min(200, v));
   const HINT = {
-    select: '拖曳機器人、方塊或貼紙移動它；點一下可以改大小，按 Delete 刪除',
+    select: '拖曳機器人、方塊或貼紙移動它；點一下可以改大小，按 Delete 刪除；按 Esc 結束布置',
     box: '在場地上拖曳畫出方塊（機器人推得動）；點一下放一個 10 公分的方塊',
     wall: '在場地上拖曳畫出牆（推不動）',
     patch: '拖曳貼出色紙（顏色感測器看得到）；點一下貼一張 15 公分的色紙',
@@ -87,13 +89,12 @@
   const syncToolBtn = () => toolBtn.setAttribute('aria-pressed', editing || rulerOn ? 'true' : 'false');
   toolBtn.onclick = () => setMenu(toolMenu.hidden);
   document.addEventListener('pointerdown', (e) => { if (!toolMenu.hidden && !$('toolwrap').contains(e.target)) setMenu(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !toolMenu.hidden) setMenu(false); });
   function setRuler(on) {
-    rulerOn = on; sim.ruler = null; sim.showGrid = editing || on;
+    rulerOn = on; sim.ruler = null; sim.showGrid = editing || on; if (on) sim.robotSel = false;
     $('btn-ruler').setAttribute('aria-pressed', on ? 'true' : 'false'); stage.classList.toggle('editing', on || (editing && tool !== 'select'));
     if (on && editing) setEditing(false);
     syncToolBtn();
-    $('hintline').textContent = on ? '尺：按住拖曳量距離（每格 10 公分）。再按一次「工具」→「尺」就關掉' : editing ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
+    $('hintline').textContent = on ? '尺：按住拖曳量距離（每格 10 公分）。再按一次「工具」→「尺」或按 Esc 就關掉' : editing ? HINT[tool] : '拖曳機器人或方塊可以移動它們；點機器人，拖車頭的藍色把手可以轉方向';
   }
   $('btn-ruler').onclick = () => { setRuler(!rulerOn); setMenu(false); };
   function setEditing(on) {
@@ -102,13 +103,25 @@
     $('editbar').hidden = !on; $('btn-edit').setAttribute('aria-pressed', on ? 'true' : 'false'); syncToolBtn();
     stage.classList.toggle('editing', on && tool !== 'select');
     if (!on) { sim.selected = null; sim.preview = null; }
-    $('hintline').textContent = on ? HINT[tool] : '拖曳機器人或方塊可以移動它們';
+    $('hintline').textContent = on ? HINT[tool] : '拖曳機器人或方塊可以移動它們；點機器人，拖車頭的藍色把手可以轉方向';
     refreshProps();
   }
   $('btn-edit').onclick = () => { setEditing(!editing); setMenu(false); };
   $('btn-editdone').onclick = () => setEditing(false);
+  /* Esc 一次關一層：工具選單 → 尺 → 布置場地 → 旋轉把手。
+     在輸入框、下拉選單、文字區打字時不處理（避免誤關）；零件全螢幕與旋轉拖曳中的 Esc 有各自的處理；瀏覽器全螢幕由瀏覽器自己用 Esc 離開。 */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    const a = document.activeElement;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !toolMenu.contains(a)) return;
+    if (!$('home').hidden || $('tab-field').hidden) return;
+    if (!toolMenu.hidden) { setMenu(false); toolBtn.focus(); }
+    else if (rulerOn) setRuler(false);
+    else if (editing) setEditing(false);
+    else if (sim.robotSel) sim.robotSel = false;
+  });
   document.querySelectorAll('.tool').forEach((b) => { b.onclick = () => {
-    tool = b.dataset.tool; document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
+    tool = b.dataset.tool; if (tool !== 'select') sim.robotSel = false; document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
     stage.classList.toggle('editing', editing && tool !== 'select'); $('hintline').textContent = HINT[tool]; sim.preview = null;
   }; });
   $('btn-setstart').onclick = () => { sim.setStartFromPose(); $('hintline').textContent = '已把機器人現在的位置當成起點（按「重來」會回到這裡）'; autosave(); };
@@ -155,16 +168,52 @@
       drag = { mode: 'draw', x0: snap(clampX(cx)), y0: snap(clampY(cy)), x1: cx, y1: cy };
       stage.setPointerCapture(ev.pointerId); updatePreview(cx, cy); return;
     }
+    if (!(editing && tool === 'erase') && sim.hitHandle(cx, cy)) { startRotate(ev, cx, cy); return; }   // 抓住旋轉把手
     const hit = sim.hitItem(cx, cy, editing && tool === 'erase');
     if (editing && tool === 'erase') {
+      sim.robotSel = false;
       if (hit && (hit.type === 'floor' || (hit.type === 'rect' && hit.item.user))) { sim.removeItem(hit.item); refreshProps(); autosave(); }
       return;
     }
+    sim.robotSel = !!hit && hit.type === 'robot';      // 點到機器人：車頭出現旋轉把手；點別處就收起來
     if (!hit) { if (editing) { sim.selected = null; refreshProps(); } return; }
     if (hit.type === 'floor' && !editing) return;       // 沒在布置時不能拖貼紙
     if (hit.type !== 'robot' && editing) { sim.selected = hit.item; refreshProps(); } else if (editing) { sim.selected = null; refreshProps(); }
     drag = { mode: 'move', hit, last: [cx, cy] }; stage.setPointerCapture(ev.pointerId); stage.classList.add('drag');
   });
+  /* 拖旋轉把手：move/up/cancel 掛在 window（滑鼠甩太快跑出畫布也追得到）；
+     放開、pointercancel、失去指標捕捉、視窗失焦都收尾；Esc＝取消，轉回原來的角度。按住 Shift 不吸附 5 度。 */
+  let rot = null;
+  function startRotate(ev, cx, cy) {
+    if (rot) return;
+    rot = { id: ev.pointerId, a0: Math.atan2(cx - sim.x, -(cy - sim.y)), th0: sim.th };
+    sim.rotating = true; stage.classList.add('drag');
+    try { stage.setPointerCapture(ev.pointerId); } catch (e) { /* 略 */ }
+    window.addEventListener('pointermove', onRotMove, true); window.addEventListener('pointerup', onRotUp, true); window.addEventListener('pointercancel', onRotCancel, true);
+    window.addEventListener('keydown', onRotKey, true); window.addEventListener('blur', onRotCancel);
+    stage.addEventListener('lostpointercapture', onRotUp);
+  }
+  function endRotate(cancel) {
+    if (!rot) return; const r = rot; rot = null;
+    window.removeEventListener('pointermove', onRotMove, true); window.removeEventListener('pointerup', onRotUp, true); window.removeEventListener('pointercancel', onRotCancel, true);
+    window.removeEventListener('keydown', onRotKey, true); window.removeEventListener('blur', onRotCancel);
+    stage.removeEventListener('lostpointercapture', onRotUp);
+    try { stage.releasePointerCapture(r.id); } catch (e) { /* 略 */ }
+    if (cancel) sim.th = r.th0;
+    sim.rotating = false; stage.classList.remove('drag');
+  }
+  function onRotMove(ev) {
+    if (!rot || ev.pointerId !== rot.id) return;
+    if (ev.buttons === 0) { endRotate(false); return; }          // 已經放開了（放開時剛好在視窗外）
+    const [cx, cy] = sim.toCm(ev);
+    if (Math.hypot(cx - sim.x, cy - sim.y) < 3) return;            // 太靠近車子中心，角度不穩定
+    let th = rot.th0 + (Math.atan2(cx - sim.x, -(cy - sim.y)) - rot.a0);
+    if (!ev.shiftKey) th = Math.round(th * 180 / Math.PI / 5) * 5 * Math.PI / 180;
+    sim.rotateTo(th);
+  }
+  function onRotUp(ev) { if (!ev || !ev.pointerId || !rot || ev.pointerId === rot.id) endRotate(false); }
+  function onRotCancel(ev) { if (!ev || !ev.pointerId || !rot || ev.pointerId === rot.id) endRotate(true); }
+  function onRotKey(ev) { if (rot && ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); endRotate(true); } }
   function updatePreview(cx, cy) {
     const d = drag, x0 = d.x0, y0 = d.y0, x1 = snap(clampX(cx)), y1 = snap(clampY(cy));
     const col = $('paint-color').value;
@@ -177,7 +226,12 @@
     d.x1 = x1; d.y1 = y1;
   }
   stage.addEventListener('pointermove', (ev) => {
-    if (!drag) return;
+    if (!drag) {      // 沒在拖東西：游標移到旋轉把手上就變成抓取手勢
+      if (rot || !sim.robotSel) { if (sim.hoverHandle) { sim.hoverHandle = false; stage.style.cursor = ''; } return; }
+      const [hx, hy] = sim.toCm(ev), on = sim.hitHandle(hx, hy);
+      if (on !== sim.hoverHandle) { sim.hoverHandle = on; stage.style.cursor = on ? 'grab' : ''; }
+      return;
+    }
     const [cx, cy] = sim.toCm(ev);
     if (drag.mode === 'draw') { updatePreview(cx, cy); return; }
     if (drag.mode === 'ruler') { if (sim.ruler) { sim.ruler.x2 = clampX(cx); sim.ruler.y2 = clampY(cy); } return; }
