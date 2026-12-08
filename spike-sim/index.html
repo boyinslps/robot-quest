@@ -110,7 +110,16 @@
             <button type="button" class="tool" data-tool="tape" title="拖曳貼出一條膠帶線">膠帶</button>
             <button type="button" class="tool" data-tool="erase" title="點物件刪除">橡皮擦</button>
           </div>
-          <label class="sel">顏色 <select id="paint-color"><option value="black">黑色</option><option value="red">紅色</option><option value="yellow">黃色</option><option value="green">綠色</option><option value="blue">藍色</option><option value="white">白色</option></select></label>
+          <div class="paintbox" id="paint-wrap" role="radiogroup" aria-label="色紙和膠帶的顏色">
+            <input type="hidden" id="paint-color" value="black">
+            <button type="button" class="sw on" data-color="black" role="radio" aria-checked="true" aria-label="黑色" title="黑色" style="background:#111111"></button>
+            <button type="button" class="sw" data-color="gray" role="radio" aria-checked="false" aria-label="灰色" title="灰色" style="background:#808080"></button>
+            <button type="button" class="sw" data-color="white" role="radio" aria-checked="false" aria-label="白色" title="白色" style="background:#ffffff"></button>
+            <button type="button" class="sw" data-color="red" role="radio" aria-checked="false" aria-label="紅色" title="紅色" style="background:#d93025"></button>
+            <button type="button" class="sw" data-color="yellow" role="radio" aria-checked="false" aria-label="黃色" title="黃色" style="background:#f2c400"></button>
+            <button type="button" class="sw" data-color="green" role="radio" aria-checked="false" aria-label="綠色" title="綠色" style="background:#1e9e4a"></button>
+            <button type="button" class="sw" data-color="blue" role="radio" aria-checked="false" aria-label="藍色" title="藍色" style="background:#1a60d6"></button>
+          </div>
           <button class="pill" id="btn-setstart" type="button" title="把機器人現在的位置和方向當成起點">設為起點</button>
           <button class="pill" id="btn-clearcustom" type="button" title="清掉你放的所有方塊、色紙和膠帶">全部清掉</button>
           <button class="pill done" id="btn-editdone" type="button">完成</button>

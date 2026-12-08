@@ -15,8 +15,9 @@
 
   /* ---------- 場景 ---------- */
   const WALL = '#4b4f57', BOX = '#a24f3c';
-  const FLOOR_COLOR = { red: '#d93025', yellow: '#f2c400', green: '#1e9e4a', blue: '#1a60d6', black: '#111111', white: '#ffffff' };
+  const FLOOR_COLOR = { red: '#d93025', yellow: '#f2c400', green: '#1e9e4a', blue: '#1a60d6', black: '#111111', white: '#ffffff', gray: '#808080' };   // 灰：反射光約 50、顏色讀作「沒有顏色」
   SP.FLOOR_COLOR = FLOOR_COLOR;
+  SP.CLASSIC_PORTS = { A: 'motor', B: 'motor', C: 'color', D: 'distance', E: 'force', F: 'none' };   // 範例與課程用的接法（新專案預設是全部沒接）
   const wall = (x, y, w, h) => ({ x, y, w, h, fill: WALL });
   const box = (x, y, w, h) => ({ x, y, w, h, fill: BOX, drag: true, push: true });
   /* L05 循線跑道（紙本 53 × 36 公分的蛋形：左大圓、右小圓、上下各一條切線）。老師要微調就改這幾個值：
@@ -153,7 +154,7 @@
       this.penOn = true; this.showSensors = true; this.display = ''; this.onDisplay = null;
       this.speedPct = 50; this.msgs = {};
       this.wheelD = WHEEL_D; this.track = TRACK; this.real = false; this.yawSign = 1; this.scaleL = 1; this.scaleR = 1;
-      this.ports = { A: 'motor', B: 'motor', C: 'color', D: 'distance', E: 'force', F: 'none' };   // 每個埠可接：motor／color／distance／force／none
+      this.ports = { A: 'none', B: 'none', C: 'none', D: 'none', E: 'none', F: 'none' };   // 每個埠可接：motor／color／distance／force／none
       this.motorSpeed = { A: 75, B: 75, C: 75, D: 75, E: 75, F: 75 };   // 官方預設：馬達 75 %、移動 50 %
       this.cmPerRot = 17.5;                 // 官方預設：1 圈馬達旋轉 = 17.5 公分（可用「設定 1 圈…」校正）
       this.buttons = { left: 0, right: 0 };  // 主機左右按鈕，按下的毫秒數

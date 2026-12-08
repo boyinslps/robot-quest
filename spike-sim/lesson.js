@@ -325,7 +325,7 @@
     try { U.restore({ workspace: { blocks: { languageVersion: 0, blocks: [] } }, name: l.title, scene: l.scene || 'blank' }); } finally { SP.lesson.starting = false; }
     cur = l; steps = l.steps; doneSet = new Set(); active = true; SP.compForce = l.parts || [];
     document.body.classList.add('has-lesson'); card.hidden = false;
-    Object.assign(sim.ports, l.ports || {}); U.refreshPortSelects();
+    Object.assign(sim.ports, SP.CLASSIC_PORTS, l.ports || {}); U.refreshPortSelects();
     $('home').hidden = true; applyToolbox(l.allow, l.fields); SP.showView(l.view || 'field'); Blockly.svgResize(ws);
     if (U.mode() !== 'blocks') U.setMode('blocks');
     show(0);

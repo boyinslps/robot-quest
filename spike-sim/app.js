@@ -48,6 +48,11 @@
     if (wasRunning) say('已停止程式並換場地');
   };
 
+  // 色紙／膠帶的顏色：色塊（一排四個），點一下選；$('paint-color') 是藏起來的欄位，存目前顏色
+  document.querySelectorAll('#paint-wrap .sw').forEach((b) => { b.onclick = () => {
+    $('paint-color').value = b.dataset.color;
+    document.querySelectorAll('#paint-wrap .sw').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
+  }; });
   $('speed').onchange = () => { sim.mul = Number($('speed').value); };
   /* 清除數據：把累積的讀值全部歸零（不動車子的位置、不停程式、不動積木）。
      LEGO 沒有「一次清全部」的積木，官方是分開的重設積木；這裡把它們一次做完。 */
@@ -523,7 +528,7 @@
     stopProgram(); ws.clear();
     if (d.workspace) Blockly.serialization.workspaces.load(d.workspace, ws);
     $('proj-name').value = d.name || '未命名專案';
-    Object.assign(sim.ports, { A: 'motor', B: 'motor', C: 'color', D: 'distance', E: 'force', F: 'none' });
+    Object.assign(sim.ports, { A: 'none', B: 'none', C: 'none', D: 'none', E: 'none', F: 'none' });   // 預設：全部沒接，零件在接線頁等學生自己插
     if (d.ports) for (const p of 'ABCDEF') if (d.ports[p]) sim.ports[p] = d.ports[p];
     applySettings(d.settings || {});
     pySrc.value = d.py || ''; pyDirty = !!d.pyDirty && !!d.py; clearErrors(); showTab('out');
@@ -603,8 +608,8 @@
     tile($('tiles-start'), '開啟檔案', '開啟之前儲存的 .json。', '#9966ff', '↑', () => $('file-open').click());
     SAMPLES.forEach((s) => tile($('tiles-sample'), s.name, s.desc, s.color, s.py ? 'Py' : '▶', () => {
       restore(s.py
-        ? { name: s.name, workspace: { blocks: { languageVersion: 0, blocks: [{ type: 'sp_start', x: 40, y: 40 }] } }, scene: s.scene, mode: 'python', py: s.py, pyDirty: true }
-        : { name: s.name, workspace: s.ws, scene: s.scene });
+        ? { name: s.name, workspace: { blocks: { languageVersion: 0, blocks: [{ type: 'sp_start', x: 40, y: 40 }] } }, scene: s.scene, mode: 'python', py: s.py, pyDirty: true, ports: SP.CLASSIC_PORTS }
+        : { name: s.name, workspace: s.ws, scene: s.scene, ports: SP.CLASSIC_PORTS });
       if (s.view && SP.showView) SP.showView(s.view);
     }));
   }

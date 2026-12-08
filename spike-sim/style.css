@@ -400,3 +400,9 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 .v3sel select { padding: 2px 4px; }
 .v3bar .muted, .v3note { background: rgba(255,248,236,.88); }
 .hacts { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+
+/* 色紙／膠帶顏色：色塊，一排四個 */
+.paintbox { display: grid; grid-template-columns: repeat(4, 30px); gap: 6px; padding: 4px 2px; }
+.paintbox .sw { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 2px solid #b9ab8c; cursor: pointer; }
+.paintbox .sw:hover { transform: translateY(-1px); }
+.paintbox .sw.on { outline: 3px solid #2d7cff; outline-offset: 1px; }
