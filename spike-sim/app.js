@@ -50,15 +50,18 @@
      圖片只在瀏覽器本機讀成資料網址（data URL）、畫進場地；不會傳到任何伺服器。
      顏色感測器和反射光感測器讀的是場地底圖的像素：白＝高、黑＝低、灰＝中間。 */
   const L05_START = { x: 24.38, y: 33.34, a: 77 };          // L05 跑道：下直線中段，朝右上沿黑線右緣走（感測器在車頭前 6.5 公分）
+  function mapMaxW(m) { return Math.max(10, Math.min(300, Math.floor(200 * m.img.naturalWidth / m.img.naturalHeight))); }
   function updateMapBar() {
     const on = sim.scene.id === 'map';
     $('mapbar').hidden = !on;
     if (!on) return;
     const m = SP.map;
-    $('maphint').textContent = m ? '起點的 X、Y 以圖片左上角為 0（單位公分）；朝向 0 度＝朝圖片上方，90 度＝朝右。圖片只在這台電腦使用，不會上傳。'
+    $('maphint').textContent = m ? '拉桿調整地圖實際大小（要和印出來的紙一樣大，感測器讀數才對）；機器人用滑鼠拖到想放的位置，用「逆時針／順時針 15°」轉方向。圖片只在這台電腦使用，不會上傳。'
       : '還沒有地圖：按「載入地圖 PNG」選一張黑線白底的圖片，或按「L05 循線跑道」。圖片只在這台電腦使用，不會上傳。';
     $('map-zoom').checked = sim.zoomMap !== false;
-    if (m) { $('map-w').value = +m.wcm.toFixed(2); $('map-h').value = +m.hcm.toFixed(2); $('map-sx').value = +m.start.x.toFixed(2); $('map-sy').value = +m.start.y.toFixed(2); $('map-sa').value = +m.start.a.toFixed(1); }
+    $('map-w').disabled = !m;
+    if (m) { $('map-w').max = mapMaxW(m); $('map-w').value = Math.round(m.wcm); $('map-wl').textContent = Math.round(m.wcm) + ' × ' + (+m.hcm.toFixed(1)) + ' 公分'; }
+    else $('map-wl').textContent = '（還沒載入）';
   }
   function loadImage(src) {
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('這個檔案不是可用的圖片')); im.src = src; });
@@ -67,12 +70,11 @@
   async function loadMapSrc(src, opt = {}) {
     const im = await loadImage(src);
     stopProgram();
-    const wcm = Number(opt.wcm) || Number($('map-w').value) || 53;
-    const st = opt.start || { x: Number($('map-sx').value), y: Number($('map-sy').value), a: Number($('map-sa').value) };
+    const wcm = Number(opt.wcm) || 53;
     const hcm = opt.hcm || wcm * im.naturalHeight / im.naturalWidth;
-    const sx = Number.isFinite(st.x) && st.x >= 0 && st.x <= wcm ? st.x : wcm / 2, sy = Number.isFinite(st.y) && st.y >= 0 && st.y <= hcm ? st.y : hcm / 2;
+    const st = opt.start || { x: wcm / 2, y: hcm / 2, a: 90 };        // 沒指定就放地圖中央；學生再用滑鼠拖到想放的位置
     $('scene').value = 'map';
-    sim.setMap(im, { src, wcm, hcm, start: { x: sx, y: sy, a: Number.isFinite(st.a) ? st.a : 90 }, zoom: opt.zoom });
+    sim.setMap(im, { src, wcm, hcm, start: st, zoom: opt.zoom });
     refreshProps(); updateMapBar(); autosave();
     return SP.map;
   }
@@ -83,7 +85,7 @@
     if (sim.hasCustom() && !confirm('換地圖會清掉你放的方塊、色紙和膠帶，確定要換嗎？')) return;
     try {
       const m = await loadMapSrc(await readAsDataURL(file), { hcm: 0 });
-      say('已載入地圖：' + file.name + '（' + m.wcm + ' × ' + (+m.hcm.toFixed(1)) + ' 公分）。請確認圖片實際大小與車子起點。');
+      say('已載入地圖：' + file.name + '（' + m.wcm + ' × ' + (+m.hcm.toFixed(1)) + ' 公分）。請用「地圖大小」拉桿調成和印出來的紙一樣大，再把機器人拖到起點。');
     } catch (err) { say('無法載入這張圖片：' + err.message, true); }
   };
   $('btn-map-l05').onclick = async () => {
@@ -94,15 +96,14 @@
       say('已載入 L05 循線跑道（53 × 36 公分，黑線 2 公分）。');
     } catch (err) { say('無法載入 L05 跑道：' + err.message + '（用雙擊 啟動模擬器.bat 開啟才讀得到內建圖；也可以用「載入地圖 PNG」自己選）', true); }
   };
-  $('map-w').onchange = () => { const m = SP.map; if (m) $('map-h').value = +(Number($('map-w').value) * m.img.naturalHeight / m.img.naturalWidth).toFixed(2); };
-  $('btn-map-apply').onclick = async () => {
-    const m = SP.map; if (!m) { say('請先載入地圖 PNG', true); return; }
-    if (sim.hasCustom() && !confirm('套用會清掉你放的方塊、色紙和膠帶，確定嗎？')) return;
-    const w = Number($('map-w').value), h = Number($('map-h').value);
-    if (!(w >= 5 && w <= 300 && h >= 5 && h <= 200)) { say('圖片大小要在 5 到 300（寬）、5 到 200（高）公分之間', true); return; }
-    await loadMapSrc(m.src, { wcm: w, hcm: h, start: { x: Number($('map-sx').value), y: Number($('map-sy').value), a: Number($('map-sa').value) } });
-    say('已套用：圖片 ' + w + ' × ' + h + ' 公分，起點（' + $('map-sx').value + '，' + $('map-sy').value + '）朝向 ' + $('map-sa').value + ' 度');
+  // 拉桿：只改地圖大小（高度照圖片比例），車子和布置的東西留在原處
+  $('map-w').oninput = () => {
+    const m = SP.map; if (!m) return;
+    const w = Number($('map-w').value), k = w / m.wcm;
+    sim.setMap(m.img, { src: m.src, wcm: w, start: { x: m.start.x * k, y: m.start.y * k, a: m.start.a }, keep: true });
+    updateMapBar();
   };
+  $('map-w').onchange = () => autosave();
   $('map-zoom').onchange = () => { sim.setMapZoom($('map-zoom').checked); autosave(); };
   $('speed').onchange = () => { sim.mul = Number($('speed').value); };
   $('btn-reset').onclick = () => { stopProgram(); sim.resetPose(); };

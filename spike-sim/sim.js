@@ -153,7 +153,7 @@
     // 顯示範圍（公分）：把地圖放大到填滿畫面（比例 3:2，和場地相同）
     mapView() {
       const m = SP.map; if (!m) return null;
-      const pad = 4, vw = Math.min(W, Math.max(m.wcm + 2 * pad, (m.hcm + 2 * pad) * W / H)), vh = vw * H / W;
+      const pad = 12, vw = Math.min(W, Math.max(m.wcm + 2 * pad, (m.hcm + 2 * pad) * W / H)), vh = vw * H / W;
       const cx = m.ox + m.wcm / 2, cy = m.oy + m.hcm / 2;
       return { x: Math.max(0, Math.min(W - vw, cx - vw / 2)), y: Math.max(0, Math.min(H - vh, cy - vh / 2)), w: vw, h: vh };
     }
@@ -171,6 +171,7 @@
       SP.map = { img, src: o.src || '', wcm, hcm, ox, oy, start: { x: st.x, y: st.y, a: Number(st.a) || 0 } };
       SCENES.find((s) => s.id === 'map').start = { x: ox + st.x, y: oy + st.y, a: SP.map.start.a };
       this.zoomMap = o.zoom === undefined ? (this.zoomMap !== false) : !!o.zoom;
+      if (o.keep) { this.view = this.zoomMap ? this.mapView() : null; this.redrawBg(); return; }   // 只改地圖大小：車子、方塊、色紙、軌跡都留著
       this.loadScene('map');
     }
     /* 地板：場景本身的圖案 + 使用者貼的色紙、膠帶（顏色感測器讀的就是這一層） */

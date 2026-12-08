@@ -103,11 +103,9 @@
           <button type="button" class="pill" id="btn-map-load" title="選一張 PNG（黑線白底）當場地；圖片只在這台電腦的瀏覽器裡使用，不會上傳到任何地方">載入地圖 PNG…</button>
           <button type="button" class="pill" id="btn-map-l05" title="載入第 5 節的 A4 四張拼成的循線跑道">L05 循線跑道</button>
           <input type="file" id="map-file" accept="image/png,image/jpeg,image/*" hidden>
-          <label class="sel">圖片實際大小 寬 <input id="map-w" type="number" min="5" max="300" step="0.5" value="53"> × 高 <input id="map-h" type="number" min="5" max="200" step="0.5" value="36"> 公分</label>
-          <label class="sel">車子起點 X <input id="map-sx" type="number" step="0.5" value="26.5"> Y <input id="map-sy" type="number" step="0.5" value="18"> 朝向 <input id="map-sa" type="number" step="1" value="90"> 度</label>
-          <button type="button" class="pill" id="btn-map-apply" title="用上面的大小和起點重新擺好地圖與車子">套用</button>
+          <label class="sel mapsize">地圖大小 <input id="map-w" type="range" min="10" max="294" step="1" value="53" aria-label="地圖寬度（公分）"> <b id="map-wl">53 × 36 公分</b></label>
           <label class="sel"><input type="checkbox" id="map-zoom" checked> 放大顯示地圖</label>
-          <span class="maphint" id="maphint">起點的 X、Y 以圖片左上角為 0（單位公分）；朝向 0 度＝朝圖片上方，90 度＝朝右。圖片只在這台電腦使用，不會上傳。</span>
+          <span class="maphint" id="maphint"></span>
         </div>
 
         <div class="editbar" id="editbar" hidden>

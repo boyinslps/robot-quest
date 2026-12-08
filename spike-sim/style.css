@@ -397,3 +397,5 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 .mapbar[hidden] { display: none; }
 .mapbar input[type=number] { width: 4.6em; padding: 2px 4px; border: 1px solid #cdbf9f; border-radius: 4px; background: #FFF8EC; color: #1e293b; }
 .mapbar .maphint { flex-basis: 100%; font-size: 12px; color: #475569; }
+.mapbar .mapsize input[type=range] { width: 180px; vertical-align: middle; }
+.mapbar .mapsize b { display: inline-block; min-width: 8.5em; }
