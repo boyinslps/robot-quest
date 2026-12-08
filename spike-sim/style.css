@@ -391,3 +391,9 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 .part { container-type: inline-size; }
 .p3d-bar button.opt { display: none; }
 @container (min-width: 470px) { .p3d-bar button.opt { display: inline-block; } }
+
+/* 自訂地圖列（場地選「自訂地圖」時才出現） */
+.mapbar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0; padding: 8px 10px; background: #FFF8EC; border: 1px solid #e6d9bf; border-radius: 8px; }
+.mapbar[hidden] { display: none; }
+.mapbar input[type=number] { width: 4.6em; padding: 2px 4px; border: 1px solid #cdbf9f; border-radius: 4px; background: #FFF8EC; color: #1e293b; }
+.mapbar .maphint { flex-basis: 100%; font-size: 12px; color: #475569; }

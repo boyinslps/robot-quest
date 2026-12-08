@@ -50,6 +50,13 @@
     { id: 'boxes', name: '障礙物（可拖曳、可推動）', start: { x: 30, y: 170, a: 90 },
       rects: [box(100, 60, 22, 22), box(190, 105, 22, 22), box(140, 140, 22, 22), wall(0, 98, 70, 4)],
       draw() {} },
+    /* 自訂地圖：使用者上傳的 PNG（黑線白底），只在這台電腦的瀏覽器裡讀，不上傳。圖貼在 300×200 場地的 (ox,oy)，大小是公分。 */
+    { id: 'map', name: '自訂地圖（上傳 PNG）', start: { x: 150, y: 100, a: 90 }, rects: [],
+      draw(g) {
+        const m = SP.map; if (!m || !m.img) return;
+        g.fillStyle = '#ffffff'; g.fillRect(m.ox, m.oy, m.wcm, m.hcm);            // 有透明的 PNG 當作白紙
+        g.imageSmoothing = true; g.imageSmoothingEnabled = true; g.drawImage(m.img, m.ox, m.oy, m.wcm, m.hcm);
+      } },
   ];
   SP.SCENES = SCENES;
 
@@ -128,7 +135,7 @@
       this.led = new Array(25).fill(0); this.displayText = '';
       this.hand = { color: null, dist: null, force: null, pitch: 0, roll: 0, gesture: null, gestureUntil: 0, taps: 0 };   // 手動介入各個機構
       this.lifted = false; this.distLights = [0, 0, 0, 0];
-      this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false; this.ruler = null;
+      this.view = null; this.zoomMap = true; this.floor = []; this.handPress = false; this.selected = null; this.preview = null; this.showGrid = false; this.editing = false; this.ruler = null;
       this.loadScene('blank');
       this._last = performance.now();
       const loop = (t) => { const dt = Math.min((t - this._last) / 1000, 0.05); this._last = t;
@@ -139,7 +146,32 @@
       const sc = SCENES.find((s) => s.id === id) || SCENES[0];
       this.scene = sc; this.start = { ...sc.start }; this.floor = []; this.selected = null;
       this.rects = sc.rects.map((r) => ({ ...r, ox: r.x, oy: r.y }));
+      this.view = (sc.id === 'map' && this.zoomMap && SP.map) ? this.mapView() : null;
       this.redrawBg(); this.clearTrail(); this.resetPose();
+    }
+    /* --- 自訂地圖 --- */
+    // 顯示範圍（公分）：把地圖放大到填滿畫面（比例 3:2，和場地相同）
+    mapView() {
+      const m = SP.map; if (!m) return null;
+      const pad = 4, vw = Math.min(W, Math.max(m.wcm + 2 * pad, (m.hcm + 2 * pad) * W / H)), vh = vw * H / W;
+      const cx = m.ox + m.wcm / 2, cy = m.oy + m.hcm / 2;
+      return { x: Math.max(0, Math.min(W - vw, cx - vw / 2)), y: Math.max(0, Math.min(H - vh, cy - vh / 2)), w: vw, h: vh };
+    }
+    setMapZoom(on) { this.zoomMap = !!on; this.view = (this.scene.id === 'map' && this.zoomMap && SP.map) ? this.mapView() : null; }
+    // img：已載入的圖片；o：{ wcm, hcm（公分）, start: {x,y,a}（地圖座標，左上角為 0,0，a=0 朝上、順時針）, src }
+    setMap(img, o = {}) {
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const ar = img.naturalHeight / img.naturalWidth;
+      let wcm = clamp(Number(o.wcm) || 53, 5, W), hcm = Number(o.hcm) || wcm * ar;
+      if (hcm > H) { hcm = H; if (!o.hcm) wcm = clamp(hcm / ar, 5, W); }
+      hcm = clamp(hcm, 5, H);
+      const ox = (W - wcm) / 2, oy = (H - hcm) / 2;
+      const st = o.start || { x: wcm / 2, y: hcm / 2, a: 90 };
+      st.x = clamp(st.x, 0, wcm); st.y = clamp(st.y, 0, hcm);
+      SP.map = { img, src: o.src || '', wcm, hcm, ox, oy, start: { x: st.x, y: st.y, a: Number(st.a) || 0 } };
+      SCENES.find((s) => s.id === 'map').start = { x: ox + st.x, y: oy + st.y, a: SP.map.start.a };
+      this.zoomMap = o.zoom === undefined ? (this.zoomMap !== false) : !!o.zoom;
+      this.loadScene('map');
     }
     /* 地板：場景本身的圖案 + 使用者貼的色紙、膠帶（顏色感測器讀的就是這一層） */
     redrawBg() {
@@ -387,7 +419,8 @@
     /* --- 拖曳 --- */
     toCm(ev) {
       const b = this.canvas.getBoundingClientRect();
-      return [(ev.clientX - b.left) / b.width * W, (ev.clientY - b.top) / b.height * H];
+      const v = this.view || { x: 0, y: 0, w: W, h: H };
+      return [v.x + (ev.clientX - b.left) / b.width * v.w, v.y + (ev.clientY - b.top) / b.height * v.h];
     }
     pick(cx, cy) {
       if (Math.hypot(cx - this.x, cy - this.y) < 10) return { robot: true };
@@ -401,7 +434,7 @@
     /* --- 繪圖 --- */
     // 尺：兩點之間的虛線＋兩端短線＋「幾公分」標籤（字大小換算成螢幕上約 13px，場地再小也看得清楚）
     drawRuler(g, r) {
-      const len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), cssW = this.canvas.getBoundingClientRect().width || W * PX, k = W / cssW;
+      const len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), cssW = this.canvas.getBoundingClientRect().width || W * PX, k = (this.view ? this.view.w : W) / cssW;
       const a = Math.atan2(r.y2 - r.y1, r.x2 - r.x1), nx = -Math.sin(a), ny = Math.cos(a), t = 6 * k;
       g.save(); g.strokeStyle = '#e8590c'; g.lineWidth = 2 * k; g.lineCap = 'round';
       g.beginPath(); g.moveTo(r.x1, r.y1); g.lineTo(r.x2, r.y2); g.stroke();
@@ -424,8 +457,15 @@
     }
     render() {
       const g = this.ctx;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.drawImage(this.bg, 0, 0); g.drawImage(this.trail, 0, 0);
+      const v = this.view, zs = v ? W / v.w : 1;
+      g.setTransform(zs, 0, 0, zs, v ? -v.x * PX * zs : 0, v ? -v.y * PX * zs : 0);
+      g.fillStyle = '#fafaf5'; g.fillRect(v ? v.x * PX : 0, v ? v.y * PX : 0, v ? v.w * PX : W * PX, v ? v.h * PX : H * PX);
+      g.drawImage(this.bg, 0, 0);
+      if (v && SP.map && this.scene.id === 'map' && !this.floor.length) {       // 放大時直接用原圖畫，邊緣才清楚（感測器讀的還是 bg）
+        const m = SP.map; g.save(); g.scale(PX, PX); g.fillStyle = '#ffffff'; g.fillRect(m.ox, m.oy, m.wcm, m.hcm);
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m.img, m.ox, m.oy, m.wcm, m.hcm); g.restore();
+      }
+      g.drawImage(this.trail, 0, 0);
       g.scale(PX, PX);
       if (this.showGrid) {
         g.strokeStyle = 'rgba(60,70,90,.14)'; g.lineWidth = 0.2; g.beginPath();

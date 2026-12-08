@@ -43,8 +43,67 @@
   SP.SCENES.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; $('scene').appendChild(o); });
   $('scene').onchange = () => {
     if (sim.hasCustom() && !confirm('換場地會清掉你放的方塊、色紙和膠帶，確定要換嗎？')) { $('scene').value = sim.scene.id; return; }
-    stopProgram(); sim.loadScene($('scene').value); refreshProps(); autosave();
+    stopProgram(); sim.loadScene($('scene').value); refreshProps(); updateMapBar(); autosave();
   };
+
+  /* ---------- 自訂地圖（上傳 PNG） ----------
+     圖片只在瀏覽器本機讀成資料網址（data URL）、畫進場地；不會傳到任何伺服器。
+     顏色感測器和反射光感測器讀的是場地底圖的像素：白＝高、黑＝低、灰＝中間。 */
+  const L05_START = { x: 24.38, y: 33.34, a: 77 };          // L05 跑道：下直線中段，朝右上沿黑線右緣走（感測器在車頭前 6.5 公分）
+  function updateMapBar() {
+    const on = sim.scene.id === 'map';
+    $('mapbar').hidden = !on;
+    if (!on) return;
+    const m = SP.map;
+    $('maphint').textContent = m ? '起點的 X、Y 以圖片左上角為 0（單位公分）；朝向 0 度＝朝圖片上方，90 度＝朝右。圖片只在這台電腦使用，不會上傳。'
+      : '還沒有地圖：按「載入地圖 PNG」選一張黑線白底的圖片，或按「L05 循線跑道」。圖片只在這台電腦使用，不會上傳。';
+    $('map-zoom').checked = sim.zoomMap !== false;
+    if (m) { $('map-w').value = +m.wcm.toFixed(2); $('map-h').value = +m.hcm.toFixed(2); $('map-sx').value = +m.start.x.toFixed(2); $('map-sy').value = +m.start.y.toFixed(2); $('map-sa').value = +m.start.a.toFixed(1); }
+  }
+  function loadImage(src) {
+    return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('這個檔案不是可用的圖片')); im.src = src; });
+  }
+  // 載入地圖：src 是 data URL；opt 可帶 wcm、hcm、start、zoom
+  async function loadMapSrc(src, opt = {}) {
+    const im = await loadImage(src);
+    stopProgram();
+    const wcm = Number(opt.wcm) || Number($('map-w').value) || 53;
+    const st = opt.start || { x: Number($('map-sx').value), y: Number($('map-sy').value), a: Number($('map-sa').value) };
+    const hcm = opt.hcm || wcm * im.naturalHeight / im.naturalWidth;
+    const sx = Number.isFinite(st.x) && st.x >= 0 && st.x <= wcm ? st.x : wcm / 2, sy = Number.isFinite(st.y) && st.y >= 0 && st.y <= hcm ? st.y : hcm / 2;
+    $('scene').value = 'map';
+    sim.setMap(im, { src, wcm, hcm, start: { x: sx, y: sy, a: Number.isFinite(st.a) ? st.a : 90 }, zoom: opt.zoom });
+    refreshProps(); updateMapBar(); autosave();
+    return SP.map;
+  }
+  const readAsDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('讀不到這個檔案')); r.readAsDataURL(blob); });
+  $('btn-map-load').onclick = () => $('map-file').click();
+  $('map-file').onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    if (sim.hasCustom() && !confirm('換地圖會清掉你放的方塊、色紙和膠帶，確定要換嗎？')) return;
+    try {
+      const m = await loadMapSrc(await readAsDataURL(file), { hcm: 0 });
+      say('已載入地圖：' + file.name + '（' + m.wcm + ' × ' + (+m.hcm.toFixed(1)) + ' 公分）。請確認圖片實際大小與車子起點。');
+    } catch (err) { say('無法載入這張圖片：' + err.message, true); }
+  };
+  $('btn-map-l05').onclick = async () => {
+    if (sim.hasCustom() && !confirm('換地圖會清掉你放的方塊、色紙和膠帶，確定要換嗎？')) return;
+    try {
+      const r = await fetch('assets/maps/L05_track.png'); if (!r.ok) throw new Error('找不到 assets/maps/L05_track.png');
+      await loadMapSrc(await readAsDataURL(await r.blob()), { wcm: 53, hcm: 36, start: { ...L05_START } });
+      say('已載入 L05 循線跑道（53 × 36 公分，黑線 2 公分）。');
+    } catch (err) { say('無法載入 L05 跑道：' + err.message + '（用雙擊 啟動模擬器.bat 開啟才讀得到內建圖；也可以用「載入地圖 PNG」自己選）', true); }
+  };
+  $('map-w').onchange = () => { const m = SP.map; if (m) $('map-h').value = +(Number($('map-w').value) * m.img.naturalHeight / m.img.naturalWidth).toFixed(2); };
+  $('btn-map-apply').onclick = async () => {
+    const m = SP.map; if (!m) { say('請先載入地圖 PNG', true); return; }
+    if (sim.hasCustom() && !confirm('套用會清掉你放的方塊、色紙和膠帶，確定嗎？')) return;
+    const w = Number($('map-w').value), h = Number($('map-h').value);
+    if (!(w >= 5 && w <= 300 && h >= 5 && h <= 200)) { say('圖片大小要在 5 到 300（寬）、5 到 200（高）公分之間', true); return; }
+    await loadMapSrc(m.src, { wcm: w, hcm: h, start: { x: Number($('map-sx').value), y: Number($('map-sy').value), a: Number($('map-sa').value) } });
+    say('已套用：圖片 ' + w + ' × ' + h + ' 公分，起點（' + $('map-sx').value + '，' + $('map-sy').value + '）朝向 ' + $('map-sa').value + ' 度');
+  };
+  $('map-zoom').onchange = () => { sim.setMapZoom($('map-zoom').checked); autosave(); };
   $('speed').onchange = () => { sim.mul = Number($('speed').value); };
   $('btn-reset').onclick = () => { stopProgram(); sim.resetPose(); };
   /* 清除數據：把累積的讀值全部歸零（不動車子的位置、不停程式、不動積木）。
@@ -457,7 +516,7 @@
 
   /* ---------- 儲存／開啟 ---------- */
   function snapshot() {
-    return { app: 'spike-sim', v: 1, name: $('proj-name').value, ports: sim.ports, scene: $('scene').value, settings: readSettings(), field: sim.exportField(), mode, py: pySrc.value, pyDirty, workspace: Blockly.serialization.workspaces.save(ws) };
+    return { app: 'spike-sim', v: 1, name: $('proj-name').value, ports: sim.ports, scene: $('scene').value, map: SP.map ? { src: SP.map.src, wcm: SP.map.wcm, hcm: SP.map.hcm, start: SP.map.start, zoom: sim.zoomMap !== false } : undefined, settings: readSettings(), field: sim.exportField(), mode, py: pySrc.value, pyDirty, workspace: Blockly.serialization.workspaces.save(ws) };
   }
   function restore(d) {
     if (SP.lesson && SP.lesson.active() && !SP.lesson.starting) SP.lesson.exit();
@@ -470,9 +529,14 @@
     applySettings(d.settings || {});
     pySrc.value = d.py || ''; pyDirty = !!d.pyDirty && !!d.py; clearErrors(); showTab('out');
     setMode(d.mode === 'python' ? 'python' : 'blocks');
+    if (d.scene === 'map' && d.map && d.map.src) {       // 自訂地圖：圖片要先載入，載好才放回場地上的東西
+      $('scene').value = 'map'; sim.loadScene('map'); updateMapBar();
+      loadMapSrc(d.map.src, { wcm: d.map.wcm, hcm: d.map.hcm, start: d.map.start, zoom: d.map.zoom }).then(() => { if (d.field) sim.importField(d.field); refreshProps(); }).catch(() => say('這個專案的地圖圖片讀不出來', true));
+      return;
+    }
     if (d.scene && SP.SCENES.some((s) => s.id === d.scene)) { $('scene').value = d.scene; sim.loadScene(d.scene); }
     if (d.field) sim.importField(d.field);
-    refreshProps();
+    refreshProps(); updateMapBar();
   }
   let saveT = 0;
   function autosave() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch (e) { /* 無痕模式等 */ } }, 400); }
@@ -568,7 +632,7 @@
   SP.ws = ws; SP.sim = sim; SP.run = runProgram;
   SP.ui = {      // 給 bench.js（機構單獨測試面板）用
     sim, api, ws, say, setMode, autosave, pySrc, POWER_CSS,
-    isRunning: () => running, isPyDirty: () => pyDirty, mode: () => mode, restore, clearData,
+    loadMap: loadMapSrc, isRunning: () => running, isPyDirty: () => pyDirty, mode: () => mode, restore, clearData,
     rebuildHome() { let sv = null; try { sv = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* 略 */ } buildHome(sv); },
     loadPython(code) { pySrc.value = code; pyDirty = true; $('py-note').textContent = '已放入範例（不會變回積木）'; setMode('python'); updateGutter(); autosave(); },
     refreshPortSelects() { for (const p of 'ABCDEF') if (portEl[p + 'sel']) portEl[p + 'sel'].value = sim.ports[p]; autosave(); },
