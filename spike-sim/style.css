@@ -292,7 +292,8 @@ dialog li { margin: 6px 0; line-height: 1.55; }
 .wire-svg .wname{font-size:15px;font-weight:700;fill:#334155}
 .wire-svg .wcable-edge{fill:none;stroke:#94a3b8;stroke-width:13;stroke-linecap:round}
 .wire-svg .wcable{fill:none;stroke:#f8fafc;stroke-width:9;stroke-linecap:round}
-.wire-svg .wplug{cursor:grab}
+.wire-svg .wplug{cursor:grab;touch-action:none}
+.wire-svg .wpart{touch-action:none}
 .wire-svg .wplug.grab{cursor:grabbing;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
 .wire-svg .wplug-shell{fill:rgba(241,245,249,.92);stroke:#64748b;stroke-width:2}
 .wire-svg .wplug-pin{fill:#d4a017}

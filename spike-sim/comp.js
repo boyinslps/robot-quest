@@ -105,10 +105,27 @@
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') exitFull(); });
   function dragger(target, { down, move, up }) {
-    target.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; e.preventDefault(); target.setPointerCapture(e.pointerId); if (down(e) === false) { try { target.releasePointerCapture(e.pointerId); } catch (x) { /* 略 */ } } });
-    target.addEventListener('pointermove', (e) => { if (target.hasPointerCapture(e.pointerId)) move(e); });
-    const end = (e) => { if (target.hasPointerCapture(e.pointerId)) { try { target.releasePointerCapture(e.pointerId); } catch (x) { /* 略 */ } up(e); } };
-    target.addEventListener('pointerup', end); target.addEventListener('pointercancel', end);
+    // move/up 掛在 window（滑鼠動太快、跑出元件外也追得到）；buttons===0、lostpointercapture、Esc、視窗失焦都算結束，避免卡住或黏滑鼠
+    let id = null;
+    const stop = () => {
+      if (id === null) return; const pid = id; id = null;
+      window.removeEventListener('pointermove', onMove, true); window.removeEventListener('pointerup', onEnd, true); window.removeEventListener('pointercancel', onEnd, true);
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('blur', onEnd);
+      target.removeEventListener('lostpointercapture', onEnd);
+      try { target.releasePointerCapture(pid); } catch (x) { /* 略 */ }
+    };
+    const finish = (e) => { if (id === null) return; stop(); up(e); };
+    function onMove(e) { if (id === null || e.pointerId !== id) return; if (e.buttons === 0) { finish(e); return; } move(e); }
+    function onEnd(e) { if (id === null || (e.pointerId !== undefined && e.type !== 'blur' && e.type !== 'lostpointercapture' && e.pointerId !== id)) return; finish(e); }
+    function onKey(e) { if (id !== null && e.key === 'Escape') finish(e); }
+    target.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || id !== null) return; e.preventDefault();
+      id = e.pointerId; try { target.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ }
+      if (down(e) === false) { stop(); return; }
+      window.addEventListener('pointermove', onMove, true); window.addEventListener('pointerup', onEnd, true); window.addEventListener('pointercancel', onEnd, true);
+      window.addEventListener('keydown', onKey, true); window.addEventListener('blur', onEnd);
+      target.addEventListener('lostpointercapture', onEnd);
+    });
   }
 
   /* ---------- 母體燈（5×5 燈、電源鍵、左右按鈕） ---------- */

@@ -58,7 +58,8 @@
     cv.addEventListener('pointerdown', (e) => { if (e.button !== 0 || !v.hooks.down) return; if (v.hooks.down(e)) { e.stopImmediatePropagation(); e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ } v.drag = true; } }, true);
     cv.addEventListener('pointermove', (e) => { if (v.drag) { e.stopImmediatePropagation(); if (v.hooks.move) v.hooks.move(e); } else if (v.hooks.hover) v.hooks.hover(e); }, true);
     const end = (e) => { if (!v.drag) return; v.drag = false; e.stopImmediatePropagation(); try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* 略 */ } if (v.hooks.up) v.hooks.up(e); };
-    cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true);
+    cv.addEventListener('pointerup', end, true); cv.addEventListener('pointercancel', end, true); cv.addEventListener('lostpointercapture', end);   // 抓取被搶走也要結束，不然會卡在拖曳狀態
+    window.addEventListener('pointermove', (e) => { if (v.drag && e.buttons === 0) end(e); }, true);   // 放開時游標在畫面外：下次移動就收尾
     const controls = new OC(cam, cv); controls.enableDamping = true; controls.target.set(...(opts.target || [0, 0, 0])); cam.position.sub(controls.target).multiplyScalar(1.2).add(controls.target); controls.minDistance = 40; controls.maxDistance = 600; controls.update();
     v.controls = controls;
     const resize = () => { const w = host.clientWidth || 300, h = host.clientHeight || 225; R.setSize(w, h, false); cv.style.width = '100%'; cv.style.height = '100%'; cam.aspect = w / h; cam.updateProjectionMatrix(); };

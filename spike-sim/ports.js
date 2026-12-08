@@ -81,7 +81,7 @@
     pg.append(S('rect', { x: -34, y: -14, width: 34, height: 28, rx: 5, class: 'wplug-shell' }));
     for (let k = 0; k < 6; k++) pg.append(S('rect', { x: -26 + k * 3.6, y: -9, width: 2, height: 18, class: 'wplug-pin' }));
     pg.append(S('rect', { x: -6, y: -11, width: 6, height: 22, rx: 2, class: 'wplug-tip' }));
-    pg.append(S('rect', { x: -38, y: -18, width: 54, height: 36, fill: 'transparent' }));   // 好抓的區域
+    pg.append(S('rect', { x: -42, y: -20, width: 52, height: 40, class: 'wplug-hit', fill: 'transparent' }));   // 好抓的區域（約 48×40）
     gPlug.append(pg);
     i.el = { cab, cab2, pg, g };
     insts.push(i); bindDrag(i);
@@ -136,31 +136,61 @@
   /* ----- 拖曳 ----- */
   function pt(e) { const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY; return q.matrixTransform(svg.getScreenCTM().inverse()); }
   function nearest(x, y) { let best = null, bd = 60; for (const p of ALL) { const s = SOCK[p], d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = p; } } return best; }
+  /* 拖曳：move/up/cancel 掛在 window（不靠 pointer capture，滑鼠動太快、跑出插頭外也追得到）；
+     pointermove 若 buttons===0 代表已放開（放開時剛好在視窗外）；Esc／視窗失焦／pointercancel＝取消，插回原位。 */
   function bindDrag(i) {
     const pg = i.el.pg;
-    pg.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return; e.preventDefault(); try { pg.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ }
-      const from = i.port; if (from) { sim.ports[from] = 'none'; i.port = null; U.refreshPortSelects(); sync(); }
-      i.drag = true; pg.classList.add('grab'); gPlug.append(pg);
-      const move = (ev) => { const q = pt(ev); i.plug.x = q.x; i.plug.y = q.y; const n = nearest(q.x, q.y); i.plug.dir = n ? SOCK[n].dir : (q.x < W / 2 ? 1 : -1); for (const p of ALL) sockEl[p].classList.toggle('over', p === n); draw(i); };
-      const up = (ev) => {
-        pg.removeEventListener('pointermove', move); pg.removeEventListener('pointerup', up); pg.removeEventListener('pointercancel', up);
-        try { pg.releasePointerCapture(e.pointerId); } catch (x) { /* 略 */ }
-        const q = pt(ev), n = ev.type === 'pointercancel' ? null : nearest(q.x, q.y);
-        i.drag = false; pg.classList.remove('grab'); for (const p of ALL) sockEl[p].classList.remove('over');
-        if (n) {
-          const occ = insts.find((x) => x !== i && x.port === n);
-          if (occ) occ.port = from && from !== n ? from : null;
-          i.port = n; commit();
-        } else commit();
-        sync();
-      };
-      pg.addEventListener('pointermove', move); pg.addEventListener('pointerup', up); pg.addEventListener('pointercancel', up);
-      move(e);
-    });
+    let st = null;   // 進行中的拖曳：{ id, from, offx, offy, sx, sy, started, last }
+    function begin() {   // 移動超過 4px 才真正拿起來（才拔線）
+      st.started = true; i.drag = true; pg.classList.add('grab');
+      const from = st.from;
+      if (from) { sim.ports[from] = 'none'; i.port = null; U.refreshPortSelects(); sync(); }
+    }
+    function put(x, y) {
+      i.plug.x = x; i.plug.y = y;
+      const n = nearest(x, y); i.plug.dir = n ? SOCK[n].dir : (x < W / 2 ? 1 : -1);
+      for (const p of ALL) sockEl[p].classList.toggle('over', p === n);
+      draw(i);
+    }
+    function end(reason) {   // reason：'drop'（放開）或 'cancel'（取消）
+      if (!st) return; const s = st; st = null;
+      window.removeEventListener('pointermove', onMove, true); window.removeEventListener('pointerup', onUp, true); window.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('blur', onCancel);
+      pg.removeEventListener('lostpointercapture', onLost);
+      try { pg.releasePointerCapture(s.id); } catch (x) { /* 略 */ }
+      i.drag = false; pg.classList.remove('grab'); for (const p of ALL) sockEl[p].classList.remove('over');
+      if (!s.started) return;   // 只點一下：什麼都沒動
+      const n = reason === 'drop' ? nearest(i.plug.x, i.plug.y) : null;
+      if (reason === 'cancel') { i.port = s.from || null; }
+      else if (n) { const occ = insts.find((x) => x !== i && x.port === n); if (occ) occ.port = s.from && s.from !== n ? s.from : null; i.port = n; }
+      else i.port = null;   // 拖到空白處放開＝拔掉
+      commit(); sync();
+    }
+    function onMove(ev) {
+      if (!st || ev.pointerId !== st.id) return;
+      if (ev.buttons === 0) { end('drop'); return; }   // 已經放開了（在視窗外放開）
+      if (!st.started) { if (Math.hypot(ev.clientX - st.sx, ev.clientY - st.sy) < 4) return; begin(); }
+      const q = pt(ev); put(q.x - st.offx, q.y - st.offy);
+    }
+    function onUp(ev) { if (st && ev.pointerId === st.id) end('drop'); }
+    function onCancel(ev) { if (st && (!ev || !ev.pointerId || ev.pointerId === st.id || ev.type === 'blur')) end('cancel'); }
+    function onLost() { end('drop'); }
+    function onKey(ev) { if (st && ev.key === 'Escape') { ev.preventDefault(); end('cancel'); } }
+    function down(e, fromCard) {
+      if (e.button !== 0 || st) return; e.preventDefault();
+      const q = pt(e), pl = i.plug;
+      st = { id: e.pointerId, from: i.port, offx: fromCard ? -pl.dir * 17 : q.x - pl.x, offy: fromCard ? 0 : q.y - pl.y, sx: e.clientX, sy: e.clientY, started: false };
+      gPlug.append(pg);   // 先調到最上層，再抓指標（順序反過來 capture 會被 append 弄掉）
+      try { pg.setPointerCapture(e.pointerId); } catch (x) { /* 略 */ }
+      window.addEventListener('pointermove', onMove, true); window.addEventListener('pointerup', onUp, true); window.addEventListener('pointercancel', onCancel, true);
+      window.addEventListener('keydown', onKey, true); window.addEventListener('blur', onCancel);
+      pg.addEventListener('lostpointercapture', onLost);
+    }
+    pg.addEventListener('pointerdown', (e) => down(e, false));
+    i.el.g.addEventListener('pointerdown', (e) => down(e, true));   // 抓零件卡也能拖它的插頭
   }
 
-  root.append(Object.assign(document.createElement('p'), { className: 'wire-hint', textContent: '拖曳零件上的插頭，插進主機的接口（A～F）。拖出來就是拔掉；插到已經有零件的接口，兩個會互換。程式裡寫的接口要和插的接口一樣。' }));
+  root.append(Object.assign(document.createElement('p'), { className: 'wire-hint', textContent: '按住插頭拖到主機接口 A～F 放開就插好；拖到空白處放開就拔掉。按 Esc 取消。插到已經有零件的接口，兩個會互換。程式裡寫的接口要和插的接口一樣。' }));
 
   SP.wire = {
     show() { visible = true; sync(); kick(); },
